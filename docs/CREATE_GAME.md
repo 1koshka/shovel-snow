@@ -9,8 +9,9 @@
 - **Название:** «Shovel Snow». Кириллицу («Разгребать Снег» / «Разгребать снег»)
   модерация Roblox отклоняет и в названии, и в описании — не повторять.
 - **Публичность:** пока приватная. `POST develop.roblox.com/v1/universes/{id}/activate`
-  вернул 409 «new creators have a brief waiting period». После ожидания:
-  `python3 tools/roblox_web.py public`.
+  вернул 409 «new creators have a brief waiting period». Владелец решил
+  пока держать игру приватной и доводить её до готовности. Делать публичной
+  (`python3 tools/roblox_web.py public`) только по его явной команде.
 - Среда `shovel-snow`: разрешён хост `apis.roblox.com`.
 - Владелец кладёт cookie `.ROBLOSECURITY` в переменную среды `ROBLOX_COOKIE`.
 
