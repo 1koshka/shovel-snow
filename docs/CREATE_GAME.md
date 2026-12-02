@@ -5,6 +5,7 @@
 которым пользуется Studio, с cookie входа владельца.
 
 ## Что уже сделано
+- **Игра создана:** Universe ID `10780492139`, Place ID `87734686567805`.
 - Среда `shovel-snow`: разрешён хост `apis.roblox.com`.
 - Владелец кладёт cookie `.ROBLOSECURITY` в переменную среды `ROBLOX_COOKIE`.
 
