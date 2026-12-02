@@ -449,6 +449,7 @@ local groundStyles = {
 	Grass = { Material = Enum.Material.Grass, Color = Color3.fromRGB(95, 115, 70) },
 	Asphalt = { Material = Enum.Material.Asphalt, Color = Color3.fromRGB(62, 62, 68) },
 	Cobble = { Material = Enum.Material.Cobblestone, Color = Color3.fromRGB(135, 128, 120) },
+	Concrete = { Material = Enum.Material.Concrete, Color = Color3.fromRGB(150, 150, 155) },
 }
 
 -- Возвращает min/max углы участка в плоскости XZ.
@@ -589,7 +590,7 @@ function WorldBuilder.Build()
 	local road = Color3.fromRGB(85, 85, 92)
 	part({
 		Name = "Road",
-		Size = Vector3.new(240, 0.2, 10),
+		Size = Vector3.new(520, 0.2, 10),
 		CFrame = CFrame.new(0, 0.05, -14),
 		Color = road,
 		Material = Enum.Material.Asphalt,
@@ -621,7 +622,7 @@ function WorldBuilder.Build()
 	buildShop(map, Vector3.new(-20, 0, 6))
 	buildTruck(map, Vector3.new(20, 0, 6), math.rad(180))
 
-	for _, x in ipairs({ -110, -80, -50, -20, 20, 50, 80, 110 }) do
+	for _, x in ipairs({ -230, -200, -170, -140, -110, -80, -50, -20, 20, 50, 80, 110, 140, 170, 200, 230 }) do
 		buildLamp(map, Vector3.new(x, 0, -20))
 	end
 	for _, z in ipairs({ 0, 20, 40 }) do
@@ -644,12 +645,19 @@ function WorldBuilder.Build()
 	buildHouse(map, Vector3.new(-56, 0, 86), Vector3.new(16, 14, 30), Color3.fromRGB(210, 170, 90), Color3.fromRGB(90, 60, 50), math.rad(-90))
 	buildHouse(map, Vector3.new(56, 0, 86), Vector3.new(16, 14, 30), Color3.fromRGB(140, 170, 120), Color3.fromRGB(90, 60, 50), math.rad(90))
 
+	-- Здания у дальних участков
+	buildHouse(map, Vector3.new(165, 0, -112), Vector3.new(50, 14, 16), Color3.fromRGB(70, 110, 160), Color3.fromRGB(50, 55, 65), 0)
+	buildHouse(map, Vector3.new(-180, 0, -112), Vector3.new(70, 18, 18), Color3.fromRGB(190, 120, 90), Color3.fromRGB(80, 50, 45), 0)
+	buildHouse(map, Vector3.new(130, 0, 102), Vector3.new(40, 12, 14), Color3.fromRGB(200, 200, 150), Color3.fromRGB(150, 60, 50), 0)
+	buildHouse(map, Vector3.new(-140, 0, 108), Vector3.new(50, 16, 18), Color3.fromRGB(110, 130, 140), Color3.fromRGB(60, 70, 80), 0)
+	buildHouse(map, Vector3.new(0, 0, 252), Vector3.new(70, 20, 28), Color3.fromRGB(200, 205, 215), Color3.fromRGB(90, 95, 110), 0)
+
 	-- Заборчик вокруг заднего двора
 	buildFence(map, Vector3.new(38, 0, -76), Vector3.new(38, 0, -24))
 	buildFence(map, Vector3.new(90, 0, -76), Vector3.new(90, 0, -24))
 
 	-- Ёлка на площади
-	buildPine(map, Vector3.new(0, 0, 122), 2.2)
+	buildPine(map, Vector3.new(0, 0, 124), 2.2)
 
 	-- Ёлки вокруг (случайно, но одинаково при каждом запуске)
 	local rng = Random.new(2026)

@@ -87,7 +87,16 @@ local function buildShovel(cfg, wide)
 	return tool
 end
 
-local function buildBlower(cfg, turbo)
+-- Цвет корпуса и длина сопла снегоуборщиков
+local BLOWER_STYLE = {
+	Blower = { Color3.fromRGB(240, 170, 30), 2.6 },
+	TurboBlower = { Color3.fromRGB(200, 40, 40), 3.4 },
+	Cannon = { Color3.fromRGB(40, 110, 200), 4.0 },
+	Rotor = { Color3.fromRGB(120, 60, 180), 4.6 },
+}
+
+local function buildBlower(cfg)
+	local style = BLOWER_STYLE[cfg.Id] or BLOWER_STYLE.Blower
 	local tool = Instance.new("Tool")
 	tool.Name = cfg.Name
 	tool.ToolTip = cfg.Desc
@@ -96,14 +105,14 @@ local function buildBlower(cfg, turbo)
 	tool:SetAttribute("ToolId", cfg.Id)
 	tool:SetAttribute("Kind", cfg.Kind)
 
-	local bodyColor = turbo and Color3.fromRGB(200, 40, 40) or Color3.fromRGB(240, 170, 30)
+	local bodyColor = style[1]
 	local handle = newPart("Handle", Vector3.new(1.3, 1.3, 2.2), bodyColor, Enum.Material.SmoothPlastic)
 	handle.CFrame = CFrame.new()
 	handle.Parent = tool
 	tool.Grip = CFrame.new(0, 0.2, 0.3)
 
 	-- Сопло
-	local nozzleLen = turbo and 3.4 or 2.6
+	local nozzleLen = style[2]
 	local nozzle = newPart("Nozzle", Vector3.new(nozzleLen, 0.6, 0.6), Color3.fromRGB(40, 40, 45), Enum.Material.Metal)
 	nozzle.Shape = Enum.PartType.Cylinder
 	weldPart(handle, nozzle, CFrame.new(0, -0.2, -1.1 - nozzleLen / 2 + 0.3) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(0, 0, math.rad(-10)))
@@ -128,7 +137,7 @@ function ToolService.MakeTool(id)
 	if cfg.Kind == "Scoop" then
 		return buildShovel(cfg, id ~= "Shovel")
 	else
-		return buildBlower(cfg, id == "TurboBlower")
+		return buildBlower(cfg)
 	end
 end
 

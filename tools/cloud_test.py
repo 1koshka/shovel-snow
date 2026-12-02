@@ -56,9 +56,13 @@ def save_version(u, p, k):
 
 def run(u, p, k, version, path):
     script = open(path, encoding="utf-8").read()
-    s, t = call(k, "POST",
-                f"{API}/cloud/v2/universes/{u}/places/{p}/versions/{version}/luau-execution-session-tasks",
-                {"script": script, "timeout": "180s"})
+    for attempt in range(6):  # Roblox ограничивает частоту запусков (429)
+        s, t = call(k, "POST",
+                    f"{API}/cloud/v2/universes/{u}/places/{p}/versions/{version}/luau-execution-session-tasks",
+                    {"script": script, "timeout": "180s"})
+        if s != 429:
+            break
+        time.sleep(10 * (attempt + 1))
     if s >= 300:
         return None, f"запуск не удался: {s} {t}"
     task_path = t["path"]

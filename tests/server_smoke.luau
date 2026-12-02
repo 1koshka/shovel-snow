@@ -93,6 +93,50 @@ test("мир построен", function()
 	end
 end)
 
+test("участки ни во что не врезаются", function()
+	local zonesFolder = workspace.Zones
+	for i, a in ipairs(Config.Zones) do
+		for j = i + 1, #Config.Zones do
+			local b = Config.Zones[j]
+			local sepX = math.abs(a.Center.X - b.Center.X) - (a.Size.X + b.Size.X) / 2
+			local sepZ = math.abs(a.Center.Z - b.Center.Z) - (a.Size.Y + b.Size.Y) / 2
+			check("участки " .. a.Id .. " и " .. b.Id .. " не пересекаются", sepX >= 6 or sepZ >= 6,
+				string.format("зазор %.0f/%.0f", sepX, sepZ))
+		end
+		-- над участком и у его входа (табличка, контейнер) нет чужих деталей
+		local params = OverlapParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { zonesFolder }
+		local cf = CFrame.new(a.Center.X, 10.5, a.Center.Z)
+		local size = Vector3.new(a.Size.X - 1, 20, a.Size.Y - 1)
+		local hits = {}
+		for _, part in ipairs(workspace:GetPartBoundsInBox(cf, size, params)) do
+			if part.Name ~= "Ground" and part.Name ~= "Road" and not part:IsDescendantOf(workspace.Terrain) then
+				hits[part.Parent and part.Parent.Name or part.Name] = true
+			end
+		end
+		local list = {}
+		for name in pairs(hits) do
+			table.insert(list, name)
+		end
+		check("участок " .. a.Id .. " свободен", #list == 0, table.concat(list, ", "))
+		-- контейнер для снега у входа ни во что не врезается
+		local bin = zonesFolder[a.Id]:FindFirstChild("Bin", true)
+		local binHits = {}
+		if bin then
+			local p2 = OverlapParams.new()
+			p2.FilterType = Enum.RaycastFilterType.Exclude
+			p2.FilterDescendantsInstances = { bin.Parent }
+			for _, part in ipairs(workspace:GetPartsInPart(bin, p2)) do
+				if part.Name ~= "Ground" and part.Name ~= "Road" then
+					table.insert(binHits, part:GetFullName())
+				end
+			end
+		end
+		check("контейнер " .. a.Id .. " стоит свободно", bin ~= nil and #binHits == 0, table.concat(binHits, ", "))
+	end
+end)
+
 test("инструменты", function()
 	for _, cfg in ipairs(Config.Tools) do
 		local tool = ToolService.MakeTool(cfg.Id)

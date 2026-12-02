@@ -100,10 +100,11 @@ function UI.Build(onShopAction)
 		Position = UDim2.fromOffset(42, 0),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = COLORS.gold,
-		TextSize = 26,
+		TextScaled = true, -- миллионы тоже должны влезать
 		Font = Enum.Font.FredokaOne,
 		Parent = coinsBox,
 	})
+	make("UITextSizeConstraint", { MaxTextSize = 26, Parent = coinsLabel })
 
 	-- Ведро
 	local loadBox = make("Frame", {
