@@ -403,3 +403,20 @@ task.spawn(function()
 		task.wait(0.25)
 	end
 end)
+
+---------------------------------------------------------------------------
+-- Титул перед ником в чате (атрибут Title ставит сервер)
+---------------------------------------------------------------------------
+local TextChatService = game:GetService("TextChatService")
+
+TextChatService.OnIncomingMessage = function(message)
+	local source = message.TextSource
+	local sender = source and Players:GetPlayerByUserId(source.UserId)
+	local title = sender and sender:GetAttribute("Title")
+	if not title then
+		return nil
+	end
+	local props = Instance.new("TextChatMessageProperties")
+	props.PrefixText = string.format('<font color="#FFD45A">[%s]</font> %s', title, message.PrefixText)
+	return props
+end

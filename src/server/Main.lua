@@ -12,6 +12,8 @@ local SnowService = require(script.Parent.SnowService)
 local ToolService = require(script.Parent.ToolService)
 local ShopService = require(script.Parent.ShopService)
 local GoalsService = require(script.Parent.GoalsService)
+local TitleService = require(script.Parent.TitleService)
+local LeaderboardService = require(script.Parent.LeaderboardService)
 
 local Main = {}
 local started = nil
@@ -53,9 +55,11 @@ function Main.Start()
 		SnowService = SnowService,
 		ToolService = ToolService,
 		GoalsService = GoalsService,
+		LeaderboardService = LeaderboardService,
 		Remotes = Remotes,
 	}
 	GoalsService.Init(deps)
+	LeaderboardService.Init(deps)
 	ToolService.Init(deps)
 	ShopService.Init(deps)
 	DataService.Start()
@@ -133,6 +137,7 @@ function Main.Start()
 			return
 		end
 		ToolService.AddPlayer(player)
+		TitleService.AddPlayer(player)
 		DataService.Changed(player)
 		GoalsService.OnJoin(player)
 	end
@@ -144,6 +149,7 @@ function Main.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		ToolService.RemovePlayer(player)
+		LeaderboardService.SubmitPlayer(player)
 		DataService.Release(player)
 	end)
 

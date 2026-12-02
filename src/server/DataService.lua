@@ -37,6 +37,7 @@ local function defaultData()
 		Stats = { Sold = 0, Blown = 0, Cleared = 0, Earned = 0, BlizzardSnow = 0, BestStreak = 0 },
 		Achievements = {},
 		Daily = { Day = 0, Streak = 0, Tasks = {}, AllDone = false },
+		Weekly = { Week = 0, Snow = 0 },
 	}
 end
 

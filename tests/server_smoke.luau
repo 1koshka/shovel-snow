@@ -74,6 +74,23 @@ test("мир построен", function()
 	end
 	check("ворота платных участков", gates == paid, gates)
 	check("спавн", workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Spawn") ~= nil)
+	check("доска рекордов недели", workspace.Map:FindFirstChild("Leaderboard_Week") ~= nil)
+	check("доска рекордов за всё время", workspace.Map:FindFirstChild("Leaderboard_AllTime") ~= nil)
+	-- Доски ни во что не врезаются (кроме земли и дороги)
+	for _, name in ipairs({ "Leaderboard_Week", "Leaderboard_AllTime" }) do
+		local m = workspace.Map[name]
+		local cf, size = m:GetBoundingBox()
+		local params = OverlapParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { m }
+		local hits = {}
+		for _, p in ipairs(workspace:GetPartBoundsInBox(cf, size + Vector3.new(1, 0, 1), params)) do
+			if p.Name ~= "Ground" and p.Name ~= "Road" then
+				table.insert(hits, p:GetFullName())
+			end
+		end
+		check(name .. " стоит свободно", #hits == 0, table.concat(hits, ", "))
+	end
 end)
 
 test("инструменты", function()

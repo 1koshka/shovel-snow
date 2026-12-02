@@ -121,6 +121,13 @@ local ok, err = pcall(function()
 	Goals.CheckDay(old, T0)
 	Goals.Apply(old, { Snow = 100, Sold = 100 }, T0)
 	check("цели работают со старым сохранением", old.Achievements.Snow == 1 and old.TotalSnow == 105, old.TotalSnow)
+
+	-- Снег за неделю для таблицы рекордов
+	local d7 = fresh()
+	Goals.Apply(d7, { Snow = 40 }, T0)
+	check("снег недели копится", d7.Weekly.Snow == 40 and d7.Weekly.Week == Config.Week(T0))
+	Goals.Apply(d7, { Snow = 5 }, T0 + 8 * DAY)
+	check("новая неделя обнуляет", d7.Weekly.Snow == 5 and d7.Weekly.Week == Config.Week(T0 + 8 * DAY))
 end)
 if not ok then
 	check("тест выполнился без ошибок", false, err)

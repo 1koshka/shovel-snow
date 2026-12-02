@@ -99,6 +99,15 @@ end
 -- stats = { Snow = 3.5, Sold = 3.5, Earned = 12, ... } — что игрок только что сделал.
 function GoalsService.Apply(data, stats, now)
 	local events = GoalsService.CheckDay(data, now)
+	-- Снег за неделю (для недельной таблицы рекордов)
+	local week = Config.Week(now or os.time())
+	if data.Weekly.Week ~= week then
+		data.Weekly.Week = week
+		data.Weekly.Snow = 0
+	end
+	if type(stats.Snow) == "number" and stats.Snow > 0 then
+		data.Weekly.Snow += stats.Snow
+	end
 	for stat, amount in pairs(stats) do
 		if type(amount) == "number" and amount > 0 then
 			if stat == "Snow" then
