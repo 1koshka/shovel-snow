@@ -5,6 +5,10 @@
 которым пользуется Studio, с cookie входа владельца.
 
 ## Что уже сделано
+- Игра создана 2026-12-02 запросом `POST apis.roblox.com/universes/v1/universes/create`
+  (`{"templatePlaceId": 95206881}`, шаблон Baseplate):
+  **Universe ID `10780492139`, Place ID `87734686567805`**.
+  Название «Разгребать Снег» задаётся в Creator Hub (хост develop.roblox.com среде не разрешён).
 - Среда `shovel-snow`: разрешён хост `apis.roblox.com`.
 - Владелец кладёт cookie `.ROBLOSECURITY` в переменную среды `ROBLOX_COOKIE`.
 
