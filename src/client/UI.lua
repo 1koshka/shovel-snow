@@ -66,6 +66,7 @@ local gui, coinsLabel, loadFill, loadText, toastHolder, shopFrame, shopList, tab
 local goalsBtn, goalsFrame, goalsList, goalsHeader, goalsTabButtons
 local goalsTab = "Tasks"
 local currentTab = "Tools"
+local rebirthConfirm = false
 local state = nil
 local shopActionFn = nil
 
@@ -346,9 +347,10 @@ function UI.BuildShop()
 		}),
 	})
 	tabButtons = {}
-	for i, t in ipairs({ { "Tools", "Инструменты" }, { "Upgrades", "Улучшения" }, { "Zones", "Участки" } }) do
+	for i, t in ipairs({ { "Tools", "Инструменты" }, { "Upgrades", "Улучшения" }, { "Zones", "Участки" },
+		{ "Rebirth", "♻ Перерождение" } }) do
 		local b = make("TextButton", {
-			Size = UDim2.new(1 / 3, -6, 1, 0),
+			Size = UDim2.new(1 / 4, -6, 1, 0),
 			BackgroundColor3 = COLORS.panel2,
 			Text = t[2],
 			TextColor3 = COLORS.text,
@@ -357,8 +359,12 @@ function UI.BuildShop()
 			LayoutOrder = i,
 			Parent = tabs,
 		}, { corner(8) })
+		b.TextScaled = true
+		make("UITextSizeConstraint", { MaxTextSize = 16, Parent = b })
+		make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), Parent = b })
 		b.Activated:Connect(function()
 			currentTab = t[1]
+			rebirthConfirm = false
 			UI.RefreshShop()
 		end)
 		tabButtons[t[1]] = b
@@ -393,18 +399,19 @@ local function card(order, title, desc, buttonText, enabled, onClick)
 		TextSize = 18,
 		Parent = c,
 	})
-	label({
+	local descLabel = label({
 		Text = desc,
-		Size = UDim2.new(1, -150, 0, 30),
+		Size = UDim2.new(1, -150, 0, 32),
 		Position = UDim2.fromOffset(12, 34),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		TextColor3 = COLORS.muted,
-		TextSize = 14,
+		TextScaled = true,
 		TextWrapped = true,
 		Font = Enum.Font.Gotham,
 		Parent = c,
 	})
+	make("UITextSizeConstraint", { MaxTextSize = 14, Parent = descLabel })
 	local b = make("TextButton", {
 		Size = UDim2.fromOffset(124, 44),
 		Position = UDim2.new(1, -134, 0.5, -22),
@@ -466,6 +473,32 @@ function UI.RefreshShop()
 				doAction("BuyUpgrade", u.Id)
 			end)
 		end
+	elseif currentTab == "Rebirth" then
+		local n = state.Stats and state.Stats.Rebirths or 0
+		local need = Config.GetZone(Config.RebirthZone())
+		local ready = state.Zones[need.Id] == true
+		local now, after = Config.RebirthMult(n), Config.RebirthMult(n + 1)
+		local text
+		if not ready then
+			text = "Нужен «" .. need.Name .. "»"
+		elseif rebirthConfirm then
+			text = "Точно? Нажми ещё раз"
+		else
+			text = "Переродиться"
+		end
+		card(1, string.format("♻ Перерождение (было: %d)", n),
+			string.format("Все монеты навсегда ×%s → ×%s. Сбросятся монеты, инструменты, улучшения и участки.",
+				tostring(now), tostring(after)),
+			text, ready, function()
+				if rebirthConfirm then
+					rebirthConfirm = false
+					doAction("Rebirth", "now")
+				else
+					rebirthConfirm = true
+					UI.RefreshShop()
+				end
+			end)
+		card(2, "Что останется", "Достижения, рекорды, серия дней, задания и титулы.", "—", false, function() end)
 	else
 		for i, z in ipairs(Config.Zones) do
 			local owned = state.Zones[z.Id]

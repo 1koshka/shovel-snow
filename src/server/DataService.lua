@@ -34,7 +34,7 @@ local function defaultData()
 		Tools = { Shovel = true },
 		Upgrades = { Capacity = 0, Boots = 0, Contract = 0 },
 		Zones = { Path = true },
-		Stats = { Sold = 0, Blown = 0, Cleared = 0, Earned = 0, BlizzardSnow = 0, BestStreak = 0 },
+		Stats = { Sold = 0, Blown = 0, Cleared = 0, Earned = 0, BlizzardSnow = 0, BestStreak = 0, Rebirths = 0 },
 		Achievements = {},
 		Daily = { Day = 0, Streak = 0, Tasks = {}, AllDone = false },
 		Weekly = { Week = 0, Snow = 0 },
@@ -72,6 +72,11 @@ local function makeLeaderstats(player, data)
 	snow.Value = math.floor(data.TotalSnow)
 	snow.Parent = ls
 
+	local reb = Instance.new("IntValue")
+	reb.Name = "Перерождения"
+	reb.Value = data.Stats and data.Stats.Rebirths or 0
+	reb.Parent = ls
+
 	ls.Parent = player
 end
 
@@ -82,6 +87,7 @@ local function refreshLeaderstats(player, data)
 	end
 	ls["Монеты"].Value = math.floor(data.Coins)
 	ls["Снег"].Value = math.floor(data.TotalSnow)
+	ls["Перерождения"].Value = data.Stats.Rebirths or 0
 end
 
 ---------------------------------------------------------------------------

@@ -307,7 +307,27 @@ Config.Achievements = {
 		Tiers = { { 100, 150 }, { 1000, 1500 }, { 10000, 12000 } } },
 	{ Id = "Streak", Stat = "BestStreak", Name = "Постоянный гость", Text = "Заходи %s дней подряд",
 		Tiers = { { 3, 200 }, { 7, 1000 }, { 30, 10000 } } },
+	{ Id = "Rebirth", Stat = "Rebirths", Name = "Феникс", Text = "Переродись %s раз",
+		Tiers = { { 1, 1000 }, { 3, 5000 }, { 10, 50000 } } },
 }
+
+-- Перерождение: доступно, когда открыт последний участок. Сбрасывает
+-- монеты, инструменты, улучшения и участки; навсегда даёт +RebirthBonus
+-- ко всем монетам за каждое перерождение.
+Config.RebirthBonus = 0.5
+
+function Config.RebirthZone()
+	return Config.Zones[#Config.Zones].Id
+end
+
+function Config.RebirthMult(rebirths)
+	return 1 + Config.RebirthBonus * (rebirths or 0)
+end
+
+-- Итоговый множитель монет игрока (ЖКХ × перерождения)
+function Config.CoinMult(data)
+	return Config.ValueMult(data.Upgrades.Contract) * Config.RebirthMult(data.Stats and data.Stats.Rebirths)
+end
 
 -- Множитель наград: «Снег дороже» самого дорогого открытого участка.
 function Config.RewardScale(zones)

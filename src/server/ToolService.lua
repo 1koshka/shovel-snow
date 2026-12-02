@@ -223,7 +223,7 @@ function ToolService.Sell(player)
 		notify(player, "Ведро пустое — сначала набери снега!", "info")
 		return
 	end
-	local coins = math.floor(s.loadValue * Config.CoinsPerUnit * Config.ValueMult(data.Upgrades.Contract) + 0.5)
+	local coins = math.floor(s.loadValue * Config.CoinsPerUnit * Config.CoinMult(data) + 0.5)
 	data.Coins = data.Coins + coins
 	local sold = s.load
 	s.load = 0
@@ -327,7 +327,7 @@ local function useTool(player)
 			SnowService.Deposit(landZone, landing, vol)
 			Remotes.Fx:FireAllClients("throw", from, landing, vol)
 		else
-			local coins = vol * Config.CoinsPerUnit * zone.cfg.SnowValue * blizzardMult * Config.ValueMult(data.Upgrades.Contract)
+			local coins = vol * Config.CoinsPerUnit * zone.cfg.SnowValue * blizzardMult * Config.CoinMult(data)
 			s.blowCoins = (s.blowCoins or 0) + coins
 			-- Целые монеты начисляем, дробную часть копим
 			local whole = math.floor(s.blowCoins)
@@ -451,6 +451,32 @@ function ToolService.AddPlayer(player)
 	if player.Character then
 		task.spawn(onCharacter, player.Character)
 	end
+end
+
+-- После перерождения: пустое ведро, только старая лопата, игрок у спавна
+-- (иначе он мог бы оказаться внутри снова закрытого участка).
+function ToolService.ResetForRebirth(player)
+	local s = state[player]
+	if s then
+		s.load, s.loadValue, s.blowCoins = 0, 0, 0
+	end
+	for _, container in ipairs({ player:FindFirstChildOfClass("Backpack"), player.Character }) do
+		if container then
+			for _, t in ipairs(container:GetChildren()) do
+				if t:IsA("Tool") then
+					t:Destroy()
+				end
+			end
+		end
+	end
+	ToolService.GiveOwnedTools(player)
+	local char = player.Character
+	local spawn = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Spawn")
+	if char and spawn then
+		char:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+		task.spawn(equipBest, player, char)
+	end
+	refreshLoad(player)
 end
 
 function ToolService.RemovePlayer(player)

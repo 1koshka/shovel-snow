@@ -10,6 +10,7 @@ local ShopService = {}
 
 local DataService
 local ToolService
+local GoalsService
 local Remotes
 
 local function buyTool(player, data, id)
@@ -67,10 +68,37 @@ local function unlockZone(player, data, id)
 	return true, "Открыт участок «" .. cfg.Name .. "»!"
 end
 
+-- Ядро перерождения: меняет только таблицу данных (проверяется тестами).
+function ShopService.ApplyRebirth(data)
+	local need = Config.GetZone(Config.RebirthZone())
+	if not data.Zones[need.Id] then
+		return false, "Сначала открой участок «" .. need.Name .. "»"
+	end
+	data.Coins = 0
+	data.Tools = { Shovel = true }
+	data.Upgrades = { Capacity = 0, Boots = 0, Contract = 0 }
+	data.Zones = { [Config.Zones[1].Id] = true }
+	data.Stats.Rebirths = (data.Stats.Rebirths or 0) + 1
+	local n = data.Stats.Rebirths
+	return true, string.format("♻ Перерождение %d! Теперь все монеты ×%s", n,
+		tostring(Config.RebirthMult(n)))
+end
+
+local function rebirth(player, data)
+	local ok, msg = ShopService.ApplyRebirth(data)
+	if ok then
+		ToolService.ResetForRebirth(player)
+		DataService.Changed(player)
+		GoalsService.Record(player, {}) -- проверить достижение «Феникс»
+	end
+	return ok, msg
+end
+
 local actions = {
 	BuyTool = buyTool,
 	BuyUpgrade = buyUpgrade,
 	UnlockZone = unlockZone,
+	Rebirth = rebirth,
 }
 
 function ShopService.Handle(player, action, id)
@@ -85,6 +113,7 @@ end
 function ShopService.Init(deps)
 	DataService = deps.DataService
 	ToolService = deps.ToolService
+	GoalsService = deps.GoalsService
 	Remotes = deps.Remotes
 
 	Remotes.ShopAction.OnServerInvoke = function(player, action, id)

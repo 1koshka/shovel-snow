@@ -102,7 +102,7 @@ function Main.Start()
 		for player, _ in pairs(contributors) do
 			local data = player.Parent and DataService.Get(player)
 			if data then
-				local bonus = math.floor(zone.cfg.Bonus * Config.ValueMult(data.Upgrades.Contract))
+				local bonus = math.floor(zone.cfg.Bonus * Config.CoinMult(data))
 				DataService.AddCoins(player, bonus)
 				Remotes.Fx:FireClient(player, "coins", bonus)
 				Remotes.Notify:FireClient(player,
