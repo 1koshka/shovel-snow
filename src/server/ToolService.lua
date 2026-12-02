@@ -356,6 +356,37 @@ local function speedLoop()
 end
 
 ---------------------------------------------------------------------------
+-- После появления сразу даём в руки лучший инструмент: новичку не нужно
+-- искать клавишу «1» (а на телефоне клавиш вообще нет).
+---------------------------------------------------------------------------
+local function equipBest(player, char)
+	local data = DataService.Get(player)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not data or not backpack or player.Character ~= char then
+		return
+	end
+	if not char:IsDescendantOf(workspace) then
+		char.AncestryChanged:Wait()
+	end
+	local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 5)
+	if not hum or hum.Health <= 0 or char:FindFirstChildOfClass("Tool") then
+		return
+	end
+	local bestId = nil
+	for _, cfg in ipairs(Config.Tools) do -- в Config инструменты идут от слабого к сильному
+		if data.Tools[cfg.Id] then
+			bestId = cfg.Id
+		end
+	end
+	for _, t in ipairs(backpack:GetChildren()) do
+		if t:IsA("Tool") and t:GetAttribute("ToolId") == bestId then
+			hum:EquipTool(t)
+			return
+		end
+	end
+end
+
+---------------------------------------------------------------------------
 function ToolService.Init(deps)
 	DataService = deps.DataService
 	SnowService = deps.SnowService
@@ -388,6 +419,7 @@ function ToolService.AddPlayer(player)
 		player:WaitForChild("Backpack")
 		task.wait()
 		ToolService.GiveOwnedTools(player)
+		equipBest(player, char)
 		refreshLoad(player)
 		char.ChildAdded:Connect(function(c)
 			if c:IsA("Tool") then

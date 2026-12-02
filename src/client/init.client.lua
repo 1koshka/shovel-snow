@@ -171,17 +171,31 @@ local function hookTool(tool)
 	tool.Unequipped:Connect(stopUsing)
 end
 
+-- Текст подсказки под устройство игрока
+local function controlsHint()
+	local last = UserInputService:GetLastInputType()
+	if last == Enum.UserInputType.Touch
+		or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) then
+		return "Подойди к снегу и зажми палец на экране — лопата начнёт копать"
+	end
+	if last.Name:find("Gamepad") or (UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled) then
+		return "Подойди к снегу и зажми R2, чтобы копать"
+	end
+	return "Подойди к снегу и зажми левую кнопку мыши, чтобы копать"
+end
+
 local function onCharacter(char)
 	holding = false
 	char.ChildAdded:Connect(hookTool)
 	for _, c in ipairs(char:GetChildren()) do
 		hookTool(c)
 	end
-	-- Подсказка
+	-- Подсказка новичку (лопату сервер сам даёт в руки)
 	task.delay(2, function()
 		local load = player:GetAttribute("Load") or 0
-		if load == 0 then
-			UI.Notify("Возьми лопату (клавиша 1) и зажми ЛКМ, чтобы чистить снег", "info")
+		local newbie = not state or (state.TotalSnow or 0) < 30
+		if load == 0 and newbie then
+			UI.Notify(controlsHint(), "info")
 		end
 	end)
 end
@@ -279,5 +293,113 @@ task.spawn(function()
 	while true do
 		updateZoneBoards()
 		task.wait(0.5)
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Указатель к ближайшей точке сдачи, когда ведро полное
+---------------------------------------------------------------------------
+local CollectionService = game:GetService("CollectionService")
+
+local guideTarget = Instance.new("Part")
+guideTarget.Name = "SellGuideTarget"
+guideTarget.Anchored = true
+guideTarget.CanCollide = false
+guideTarget.CanQuery = false
+guideTarget.CanTouch = false
+guideTarget.Transparency = 1
+guideTarget.Size = Vector3.new(0.2, 0.2, 0.2)
+guideTarget.Parent = workspace
+
+local targetAtt = Instance.new("Attachment")
+targetAtt.Parent = guideTarget
+
+local beam = Instance.new("Beam")
+beam.Attachment1 = targetAtt
+beam.Color = ColorSequence.new(Color3.fromRGB(255, 210, 80))
+beam.LightEmission = 1
+beam.LightInfluence = 0
+beam.FaceCamera = true
+beam.Width0 = 0.5
+beam.Width1 = 0.5
+beam.Segments = 24
+beam.CurveSize0 = 0
+beam.CurveSize1 = 0
+beam.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.6),
+	NumberSequenceKeypoint.new(0.5, 0.15),
+	NumberSequenceKeypoint.new(1, 0.1),
+})
+beam.Enabled = false
+beam.Parent = guideTarget
+
+local guideLabel = Instance.new("BillboardGui")
+guideLabel.Size = UDim2.fromOffset(200, 50)
+guideLabel.StudsOffset = Vector3.new(0, 2.5, 0)
+guideLabel.AlwaysOnTop = true
+guideLabel.LightInfluence = 0
+guideLabel.Adornee = guideTarget
+guideLabel.Enabled = false
+guideLabel.Parent = player:WaitForChild("PlayerGui")
+do
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.fromScale(1, 1)
+	t.Font = Enum.Font.FredokaOne
+	t.Text = "Сдай снег сюда ⬇"
+	t.TextColor3 = Color3.fromRGB(255, 210, 80)
+	t.TextScaled = true
+	local s = Instance.new("UIStroke")
+	s.Thickness = 2
+	s.Color = Color3.fromRGB(80, 50, 0)
+	s.Parent = t
+	t.Parent = guideLabel
+end
+
+local function nearestSellPoint(pos)
+	local best, bestDist = nil, math.huge
+	for _, p in ipairs(CollectionService:GetTagged("SellPoint")) do
+		if p:IsA("BasePart") and p:IsDescendantOf(workspace) then
+			local d = (p.Position - pos).Magnitude
+			if d < bestDist then
+				best, bestDist = p, d
+			end
+		end
+	end
+	return best, bestDist
+end
+
+local function updateGuide()
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local load = player:GetAttribute("Load") or 0
+	local cap = player:GetAttribute("Capacity") or Config.BaseCapacity
+	local full = load >= cap - 0.05
+	local target, dist = nil, 0
+	if full and hrp then
+		target, dist = nearestSellPoint(hrp.Position)
+	end
+	if not target then
+		beam.Enabled = false
+		guideLabel.Enabled = false
+		return
+	end
+	local att = hrp:FindFirstChild("SellGuideAttachment")
+	if not att then
+		att = Instance.new("Attachment")
+		att.Name = "SellGuideAttachment"
+		att.Position = Vector3.new(0, -1, 0)
+		att.Parent = hrp
+	end
+	beam.Attachment0 = att
+	guideTarget.Position = target.Position + Vector3.new(0, target.Size.Y / 2 + 0.5, 0)
+	guideLabel.Enabled = true
+	beam.Enabled = dist > 10 -- у самого контейнера луч не нужен, там есть кнопка
+end
+
+task.spawn(function()
+	while true do
+		updateGuide()
+		task.wait(0.25)
 	end
 end)
