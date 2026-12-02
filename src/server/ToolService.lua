@@ -11,6 +11,7 @@ local ToolService = {}
 
 local DataService
 local SnowService
+local GoalsService
 local Remotes
 
 local state = {} -- [player] = { load, loadValue, lastUse, lastFullNotice }
@@ -215,13 +216,14 @@ function ToolService.Sell(player)
 	end
 	local coins = math.floor(s.loadValue * Config.CoinsPerUnit * Config.ValueMult(data.Upgrades.Contract) + 0.5)
 	data.Coins = data.Coins + coins
-	data.TotalSnow = data.TotalSnow + s.load
+	local sold = s.load
 	s.load = 0
 	s.loadValue = 0
 	DataService.Changed(player)
 	refreshLoad(player)
 	Remotes.Fx:FireClient(player, "coins", coins)
 	notify(player, string.format("Снег сдан: +%d монет", coins), "good")
+	GoalsService.Record(player, { Snow = sold, Sold = sold, Earned = coins })
 end
 
 ---------------------------------------------------------------------------
@@ -291,6 +293,9 @@ local function useTool(player)
 			s.loadValue = s.loadValue + vol * zone.cfg.SnowValue * blizzardMult
 			refreshLoad(player)
 			Remotes.Fx:FireAllClients("scoop", center, vol)
+			if blizzardMult > 1 then
+				GoalsService.Record(player, { BlizzardSnow = vol })
+			end
 		end
 	elseif cfg.Kind == "Blow" then
 		local zone = SnowService.ZoneAt(origin + look * (cfg.Reach / 2), cfg.Radius) or SnowService.ZoneAt(origin)
@@ -315,7 +320,6 @@ local function useTool(player)
 		else
 			local coins = vol * Config.CoinsPerUnit * zone.cfg.SnowValue * blizzardMult * Config.ValueMult(data.Upgrades.Contract)
 			s.blowCoins = (s.blowCoins or 0) + coins
-			data.TotalSnow = data.TotalSnow + vol
 			-- Целые монеты начисляем, дробную часть копим
 			local whole = math.floor(s.blowCoins)
 			if whole > 0 then
@@ -323,6 +327,12 @@ local function useTool(player)
 				data.Coins = data.Coins + whole
 				Remotes.Fx:FireClient(player, "coins", whole)
 			end
+			GoalsService.Record(player, {
+				Snow = vol,
+				Blown = vol,
+				Earned = whole,
+				BlizzardSnow = blizzardMult > 1 and vol or 0,
+			})
 			DataService.Changed(player)
 			Remotes.Fx:FireAllClients("throw", from, landing, vol)
 		end
@@ -390,6 +400,7 @@ end
 function ToolService.Init(deps)
 	DataService = deps.DataService
 	SnowService = deps.SnowService
+	GoalsService = deps.GoalsService
 	Remotes = deps.Remotes
 
 	Remotes.UseTool.OnServerEvent:Connect(useTool)

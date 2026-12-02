@@ -11,6 +11,7 @@ local WorldBuilder = require(script.Parent.WorldBuilder)
 local SnowService = require(script.Parent.SnowService)
 local ToolService = require(script.Parent.ToolService)
 local ShopService = require(script.Parent.ShopService)
+local GoalsService = require(script.Parent.GoalsService)
 
 local Main = {}
 local started = nil
@@ -51,8 +52,10 @@ function Main.Start()
 		DataService = DataService,
 		SnowService = SnowService,
 		ToolService = ToolService,
+		GoalsService = GoalsService,
 		Remotes = Remotes,
 	}
+	GoalsService.Init(deps)
 	ToolService.Init(deps)
 	ShopService.Init(deps)
 	DataService.Start()
@@ -68,6 +71,9 @@ function Main.Start()
 			Tools = data.Tools,
 			Upgrades = data.Upgrades,
 			Zones = data.Zones,
+			Stats = data.Stats,
+			Achievements = data.Achievements,
+			Daily = data.Daily,
 		}
 	end
 
@@ -97,6 +103,7 @@ function Main.Start()
 				Remotes.Fx:FireClient(player, "coins", bonus)
 				Remotes.Notify:FireClient(player,
 					string.format("«%s» очищен! Бонус +%d монет", zone.cfg.Name, bonus), "big")
+				GoalsService.Record(player, { Cleared = 1, Earned = bonus })
 			end
 		end
 		Remotes.Fx:FireAllClients("cleared", zone.cfg.Center, zone.cfg.Size)
@@ -127,6 +134,7 @@ function Main.Start()
 		end
 		ToolService.AddPlayer(player)
 		DataService.Changed(player)
+		GoalsService.OnJoin(player)
 	end
 
 	Players.PlayerAdded:Connect(onPlayerAdded)

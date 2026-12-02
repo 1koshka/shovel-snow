@@ -63,6 +63,8 @@ UI.FormatNumber = formatNumber
 -- HUD
 ---------------------------------------------------------------------------
 local gui, coinsLabel, loadFill, loadText, toastHolder, shopFrame, shopList, tabButtons
+local goalsBtn, goalsFrame, goalsList, goalsHeader, goalsTabButtons
+local goalsTab = "Tasks"
 local currentTab = "Tools"
 local state = nil
 local shopActionFn = nil
@@ -147,6 +149,22 @@ function UI.Build(onShopAction)
 		UI.ToggleShop()
 	end)
 
+	-- Кнопка заданий
+	goalsBtn = make("TextButton", {
+		Name = "GoalsButton",
+		Size = UDim2.fromOffset(190, 40),
+		Position = UDim2.fromOffset(12, 156),
+		BackgroundColor3 = Color3.fromRGB(60, 120, 200),
+		Text = "📋 Задания",
+		TextColor3 = COLORS.text,
+		TextSize = 20,
+		Font = Enum.Font.FredokaOne,
+		Parent = gui,
+	}, { corner(12), stroke(Color3.fromRGB(20, 50, 100), 2) })
+	goalsBtn.Activated:Connect(function()
+		UI.ToggleGoals()
+	end)
+
 	-- Уведомления
 	toastHolder = make("Frame", {
 		Name = "Toasts",
@@ -163,6 +181,7 @@ function UI.Build(onShopAction)
 	})
 
 	UI.BuildShop()
+	UI.BuildGoals()
 end
 
 function UI.SetCoins(n)
@@ -444,16 +463,264 @@ function UI.RefreshShop()
 	end
 end
 
+
+---------------------------------------------------------------------------
+-- Задания и достижения
+---------------------------------------------------------------------------
+local function goalCard(order, title, progress, goal, rightText, done)
+	local c = make("Frame", {
+		Size = UDim2.new(1, -8, 0, 66),
+		BackgroundColor3 = done and Color3.fromRGB(45, 80, 60) or COLORS.panel2,
+		LayoutOrder = order,
+		Parent = goalsList,
+	}, { corner(10) })
+	label({
+		Text = title,
+		Size = UDim2.new(1, -120, 0, 26),
+		Position = UDim2.fromOffset(12, 6),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 16,
+		TextWrapped = true,
+		Parent = c,
+	})
+	local barBg = make("Frame", {
+		Size = UDim2.new(1, -132, 0, 18),
+		Position = UDim2.fromOffset(12, 38),
+		BackgroundColor3 = COLORS.panel,
+		Parent = c,
+	}, { corner(6) })
+	make("Frame", {
+		Size = UDim2.fromScale(goal > 0 and math.clamp(progress / goal, 0, 1) or 0, 1),
+		BackgroundColor3 = done and COLORS.good or COLORS.accent,
+		Parent = barBg,
+	}, { corner(6) })
+	label({
+		Text = formatNumber(math.min(progress, goal)) .. " / " .. formatNumber(goal),
+		Size = UDim2.fromScale(1, 1),
+		TextSize = 13,
+		ZIndex = 2,
+		Parent = barBg,
+	})
+	label({
+		Text = rightText,
+		Size = UDim2.fromOffset(104, 50),
+		Position = UDim2.new(1, -112, 0.5, -25),
+		TextColor3 = done and COLORS.good or COLORS.gold,
+		TextSize = 17,
+		TextWrapped = true,
+		Font = Enum.Font.FredokaOne,
+		Parent = c,
+	})
+end
+
+local function timeUntilNextDay()
+	local now = workspace:GetServerTimeNow()
+	local nextDay = (Config.Day(now) + 1) * 86400 - Config.DayOffsetHours * 3600
+	local left = math.max(0, nextDay - now)
+	return string.format("%d ч %02d мин", math.floor(left / 3600), math.floor(left % 3600 / 60))
+end
+
+function UI.BuildGoals()
+	goalsFrame = make("Frame", {
+		Name = "Goals",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.9, 0.8),
+		BackgroundColor3 = COLORS.panel,
+		Visible = false,
+		Parent = gui,
+	}, {
+		corner(16),
+		stroke(COLORS.accent, 3),
+		make("UISizeConstraint", { MaxSize = Vector2.new(560, 480) }),
+	})
+	label({
+		Text = "📋 Цели",
+		Size = UDim2.new(1, -60, 0, 44),
+		Position = UDim2.fromOffset(16, 6),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 24,
+		Font = Enum.Font.FredokaOne,
+		Parent = goalsFrame,
+	})
+	local close = make("TextButton", {
+		Size = UDim2.fromOffset(36, 36),
+		Position = UDim2.new(1, -46, 0, 10),
+		BackgroundColor3 = Color3.fromRGB(200, 60, 60),
+		Text = "✕",
+		TextColor3 = COLORS.text,
+		TextSize = 20,
+		Font = Enum.Font.GothamBold,
+		Parent = goalsFrame,
+	}, { corner(8) })
+	close.Activated:Connect(function()
+		goalsFrame.Visible = false
+	end)
+
+	local tabs = make("Frame", {
+		Size = UDim2.new(1, -32, 0, 36),
+		Position = UDim2.fromOffset(16, 54),
+		BackgroundTransparency = 1,
+		Parent = goalsFrame,
+	}, {
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	goalsTabButtons = {}
+	for i, t in ipairs({ { "Tasks", "Задания дня" }, { "Achievements", "Достижения" } }) do
+		local b = make("TextButton", {
+			Size = UDim2.new(0.5, -4, 1, 0),
+			BackgroundColor3 = COLORS.panel2,
+			Text = t[2],
+			TextColor3 = COLORS.text,
+			TextSize = 16,
+			Font = Enum.Font.GothamBold,
+			LayoutOrder = i,
+			Parent = tabs,
+		}, { corner(8) })
+		b.Activated:Connect(function()
+			goalsTab = t[1]
+			UI.RefreshGoals()
+		end)
+		goalsTabButtons[t[1]] = b
+	end
+
+	goalsHeader = label({
+		Text = "",
+		Size = UDim2.new(1, -32, 0, 40),
+		Position = UDim2.fromOffset(16, 94),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = COLORS.muted,
+		TextSize = 15,
+		TextWrapped = true,
+		Font = Enum.Font.GothamBold,
+		Parent = goalsFrame,
+	})
+
+	goalsList = make("ScrollingFrame", {
+		Size = UDim2.new(1, -32, 1, -150),
+		Position = UDim2.fromOffset(16, 138),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		Parent = goalsFrame,
+	}, {
+		make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+end
+
+local function statValue(stat)
+	if stat == "Snow" then
+		return state.TotalSnow or 0
+	end
+	return state.Stats and state.Stats[stat] or 0
+end
+
+function UI.RefreshGoals()
+	if not goalsList then
+		return
+	end
+	for name, b in pairs(goalsTabButtons) do
+		b.BackgroundColor3 = name == goalsTab and Color3.fromRGB(60, 130, 200) or COLORS.panel2
+	end
+	for _, c in ipairs(goalsList:GetChildren()) do
+		if c:IsA("Frame") then
+			c:Destroy()
+		end
+	end
+	if not state or not state.Daily then
+		goalsHeader.Text = ""
+		return
+	end
+
+	if goalsTab == "Tasks" then
+		local d = state.Daily
+		local streak = d.Streak or 0
+		local nextIdx = streak % #Config.DailyRewards + 1
+		local nextReward = math.floor(Config.DailyRewards[nextIdx] * Config.RewardScale(state.Zones))
+		goalsHeader.Text = string.format("🔥 Дней подряд: %d. Завтра за вход: 🪙 %s\nНовые задания через %s",
+			streak, formatNumber(nextReward), timeUntilNextDay())
+		for i, t in ipairs(d.Tasks or {}) do
+			local cfg = Config.GetTask(t.Id)
+			if cfg then
+				goalCard(i, string.format(cfg.Text, formatNumber(t.Goal)), t.Progress, t.Goal,
+					t.Done and "Готово ✓" or ("🪙 " .. formatNumber(t.Reward)), t.Done)
+			end
+		end
+		local bonus = math.floor(Config.TaskAllBonus * Config.RewardScale(state.Zones))
+		local doneCount = 0
+		for _, t in ipairs(d.Tasks or {}) do
+			if t.Done then
+				doneCount += 1
+			end
+		end
+		goalCard(100, "Выполни все задания дня", doneCount, #(d.Tasks or {}),
+			d.AllDone and "Готово ✓" or ("🪙 " .. formatNumber(bonus)), d.AllDone)
+	else
+		goalsHeader.Text = "Награды за достижения начисляются сразу."
+		for i, a in ipairs(Config.Achievements) do
+			local level = state.Achievements and state.Achievements[a.Id] or 0
+			local maxed = level >= #a.Tiers
+			local tier = a.Tiers[math.min(level + 1, #a.Tiers)]
+			local title = string.format("%s %d/%d: %s", a.Name, level, #a.Tiers,
+				string.format(a.Text, formatNumber(tier[1])))
+			goalCard(i, title, statValue(a.Stat), tier[1],
+				maxed and "Всё ✓" or ("🪙 " .. formatNumber(tier[2])), maxed)
+		end
+	end
+end
+
+function UI.UpdateGoalsButton()
+	if not goalsBtn or not state or not state.Daily then
+		return
+	end
+	local tasks = state.Daily.Tasks or {}
+	local done = 0
+	for _, t in ipairs(tasks) do
+		if t.Done then
+			done += 1
+		end
+	end
+	goalsBtn.Text = string.format("📋 Задания %d/%d", done, #tasks)
+end
+
+function UI.ToggleGoals()
+	if not goalsFrame then
+		return
+	end
+	if goalsFrame.Visible then
+		goalsFrame.Visible = false
+	else
+		if shopFrame then
+			shopFrame.Visible = false
+		end
+		goalsFrame.Visible = true
+		UI.RefreshGoals()
+	end
+end
+
 function UI.SetState(s)
 	state = s
 	UI.SetCoins(s.Coins)
 	if shopFrame and shopFrame.Visible then
 		UI.RefreshShop()
 	end
+	UI.UpdateGoalsButton()
+	if goalsFrame and goalsFrame.Visible then
+		UI.RefreshGoals()
+	end
 end
 
 function UI.OpenShop()
 	if shopFrame then
+		if goalsFrame then
+			goalsFrame.Visible = false
+		end
 		shopFrame.Visible = true
 		UI.RefreshShop()
 	end

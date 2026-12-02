@@ -180,6 +180,72 @@ Config.BootsSlowdownCut = 0.12 -- каждый уровень ботинок с�
 Config.ContractPerLevel = 0.1
 
 ---------------------------------------------------------------------------
+-- Цели: ежедневная награда, задания дня, достижения
+---------------------------------------------------------------------------
+Config.DayOffsetHours = 3 -- новый день начинается в полночь по Москве (UTC+3)
+
+-- Награда за вход по дням серии (по кругу). Умножается на RewardScale.
+Config.DailyRewards = { 50, 100, 150, 250, 350, 500, 1000 }
+
+-- Задания дня. Stat — что считаем:
+--   Snow — любой убранный снег (сдан или выдут за участок)
+--   Sold — снег, сданный в контейнер/грузовик
+--   Blown — снег, выдутый за пределы участков
+--   Cleared — сколько раз помог очистить участок
+--   Earned — заработанные монеты (без наград за цели)
+--   BlizzardSnow — снег, убранный во время метели
+-- Reward (и Goal при ScaleGoal) умножаются на RewardScale.
+Config.TasksPerDay = 3
+Config.TaskAllBonus = 300
+Config.TaskPool = {
+	{ Id = "Snow", Stat = "Snow", Text = "Убери %s снега", Goal = 300, Reward = 150 },
+	{ Id = "Sell", Stat = "Sold", Text = "Сдай %s снега в контейнер или грузовик", Goal = 200, Reward = 150 },
+	{ Id = "Blow", Stat = "Blown", Text = "Выдуй %s снега за пределы участков", Goal = 250, Reward = 200, NeedsBlower = true },
+	{ Id = "Clear", Stat = "Cleared", Text = "Помоги очистить участок %s раза", Goal = 2, Reward = 250 },
+	{ Id = "Earn", Stat = "Earned", Text = "Заработай %s монет", Goal = 600, Reward = 200, ScaleGoal = true },
+	{ Id = "Blizzard", Stat = "BlizzardSnow", Text = "Убери %s снега во время метели", Goal = 40, Reward = 250 },
+}
+
+-- Достижения: Tiers = { {цель, награда}, ... }. Stat — как у заданий, плюс
+-- BestStreak (лучшая серия дней подряд).
+Config.Achievements = {
+	{ Id = "Snow", Stat = "Snow", Name = "Снегоуборщик", Text = "Убери %s снега",
+		Tiers = { { 100, 50 }, { 1000, 300 }, { 10000, 2000 }, { 50000, 8000 }, { 200000, 25000 } } },
+	{ Id = "Cleared", Stat = "Cleared", Name = "Чистюля", Text = "Очисть участки %s раз",
+		Tiers = { { 1, 50 }, { 10, 400 }, { 50, 2500 }, { 200, 10000 } } },
+	{ Id = "Earned", Stat = "Earned", Name = "Копилка", Text = "Заработай %s монет",
+		Tiers = { { 1000, 100 }, { 10000, 800 }, { 100000, 6000 }, { 1000000, 40000 } } },
+	{ Id = "Blizzard", Stat = "BlizzardSnow", Name = "Охотник за метелью", Text = "Убери %s снега в метель",
+		Tiers = { { 100, 150 }, { 1000, 1500 }, { 10000, 12000 } } },
+	{ Id = "Streak", Stat = "BestStreak", Name = "Постоянный гость", Text = "Заходи %s дней подряд",
+		Tiers = { { 3, 200 }, { 7, 1000 }, { 30, 10000 } } },
+}
+
+-- Множитель наград: «Снег дороже» самого дорогого открытого участка.
+function Config.RewardScale(zones)
+	local best = 1
+	for _, z in ipairs(Config.Zones) do
+		if zones and zones[z.Id] and z.SnowValue > best then
+			best = z.SnowValue
+		end
+	end
+	return best
+end
+
+function Config.Day(unixTime)
+	return math.floor((unixTime + Config.DayOffsetHours * 3600) / 86400)
+end
+
+function Config.GetTask(id)
+	for _, t in ipairs(Config.TaskPool) do
+		if t.Id == id then
+			return t
+		end
+	end
+	return nil
+end
+
+---------------------------------------------------------------------------
 -- Хелперы
 ---------------------------------------------------------------------------
 function Config.GetTool(id)

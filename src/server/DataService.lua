@@ -34,8 +34,12 @@ local function defaultData()
 		Tools = { Shovel = true },
 		Upgrades = { Capacity = 0, Boots = 0, Contract = 0 },
 		Zones = { Path = true },
+		Stats = { Sold = 0, Blown = 0, Cleared = 0, Earned = 0, BlizzardSnow = 0, BestStreak = 0 },
+		Achievements = {},
+		Daily = { Day = 0, Streak = 0, Tasks = {}, AllDone = false },
 	}
 end
+
 
 -- Добавляет в сохранение поля, которых там ещё нет (если игра обновилась).
 local function reconcile(data, template)
@@ -164,7 +168,11 @@ local function saveKey(key, data, release)
 	return nil
 end
 
--- Для облачных тестов (tests/data_store.luau): работа с отдельным хранилищем.
+-- Для облачных тестов (tests/*.luau).
+DataService._DefaultData = defaultData
+function DataService._Reconcile(data)
+	return reconcile(data, defaultData())
+end
 DataService._LoadKey = loadKey
 DataService._SaveKey = saveKey
 function DataService._SetStore(s)
