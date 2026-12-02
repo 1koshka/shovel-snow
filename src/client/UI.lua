@@ -165,6 +165,20 @@ function UI.Build(onShopAction)
 		UI.ToggleGoals()
 	end)
 
+	-- Номер версии плейса — тестировщик указывает его в отчёте
+	label({
+		Name = "Version",
+		Text = "v" .. tostring(game.PlaceVersion),
+		Position = UDim2.fromOffset(16, 200),
+		Size = UDim2.fromOffset(80, 16),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = COLORS.muted,
+		TextTransparency = 0.3,
+		TextSize = 13,
+		Font = Enum.Font.Gotham,
+		Parent = gui,
+	})
+
 	-- Уведомления
 	toastHolder = make("Frame", {
 		Name = "Toasts",
