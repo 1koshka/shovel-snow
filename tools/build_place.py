@@ -126,7 +126,9 @@ def build(out_path):
 
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
-        f.write("\n".join(xml) + "\n")
+        # Без перевода строки после </roblox>: иначе Open Cloud отвечает
+        # 400 "Invalid Content stream".
+        f.write("\n".join(xml))
     return services
 
 
