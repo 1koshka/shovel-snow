@@ -27,7 +27,7 @@ def main():
     if not (universe and place and key):
         sys.exit("Задайте ROBLOX_API_KEY, ROBLOX_UNIVERSE_ID и ROBLOX_PLACE_ID")
 
-    out = os.path.join(ROOT, "build", "ShovelSnow.rbxlx")
+    out = os.path.join(ROOT, "build", "ShovelSnow.rbxl")
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build_place.py"), out], check=True,
                    stdout=subprocess.DEVNULL)
     with open(out, "rb") as f:
@@ -38,7 +38,7 @@ def main():
         universe, place, version_type)
     req = urllib.request.Request(url, data=body, method="POST", headers={
         "x-api-key": key,
-        "Content-Type": "application/xml",
+        "Content-Type": "application/octet-stream",
     })
     try:
         with urllib.request.urlopen(req, timeout=120) as resp:

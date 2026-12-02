@@ -47,6 +47,19 @@
 - **E** у контейнера или грузовика: сдать снег
 - **B** или кнопка «Магазин»: магазин (ещё есть прилавок на площади)
 
+## Публикация без Studio (с телефона)
+
+Игра публикуется через Open Cloud. Переменные `ROBLOX_API_KEY`,
+`ROBLOX_UNIVERSE_ID` и `ROBLOX_PLACE_ID` задаются в настройках облачной среды.
+
+```bash
+python3 tools/publish.py          # собрать .rbxl и опубликовать
+python3 tools/publish.py --saved  # только сохранить версию, без публикации
+```
+
+`tools/build_place.py` собирает плейс из `default.project.json` без Rojo:
+бинарный `.rbxl` (его принимает Open Cloud) или XML `.rbxlx`.
+
 ## Как открыть в Roblox Studio
 
 Проект хранится в формате [Rojo](https://rojo.space): это код в git, который

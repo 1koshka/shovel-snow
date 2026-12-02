@@ -10,7 +10,8 @@
   name.lua              -> ModuleScript
 
 Использование:
-  python3 tools/build_place.py [выходной_файл]   (по умолчанию build/ShovelSnow.rbxlx)
+  python3 tools/build_place.py [выходной_файл]   (по умолчанию build/ShovelSnow.rbxl)
+  .rbxl  — бинарный формат (его принимает Open Cloud), .rbxlx — XML
 """
 import json
 import os
@@ -125,6 +126,11 @@ def build(out_path):
     xml.append("</roblox>")
 
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    if out_path.endswith(".rbxl"):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import rbxl_binary
+        rbxl_binary.write(services, out_path)
+        return services
     with open(out_path, "w", encoding="utf-8") as f:
         f.write("\n".join(xml) + "\n")
     return services
@@ -137,7 +143,7 @@ def dump(node, depth=0):
 
 
 if __name__ == "__main__":
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build", "ShovelSnow.rbxlx")
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build", "ShovelSnow.rbxl")
     for s in build(out):
         dump(s)
     print("Готово:", out)
