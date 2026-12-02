@@ -1,0 +1,146 @@
+-- Сервер «Разгребать Снег». Вынесен в модуль, чтобы его можно было
+-- запустить из облачного теста (tools/cloud_test.py): там скрипты плейса
+-- сами не стартуют.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local DataService = require(script.Parent.DataService)
+local WorldBuilder = require(script.Parent.WorldBuilder)
+local SnowService = require(script.Parent.SnowService)
+local ToolService = require(script.Parent.ToolService)
+local ShopService = require(script.Parent.ShopService)
+
+local Main = {}
+local started = nil
+
+-- Возвращает зависимости (сервисы и Remotes) — пригодится тестам.
+function Main.Start()
+	if started then
+		return started
+	end
+
+	---------------------------------------------------------------------------
+	-- Remotes
+	---------------------------------------------------------------------------
+	local remotesFolder = Instance.new("Folder")
+	remotesFolder.Name = "Remotes"
+	local Remotes = {}
+	for _, name in ipairs({ "UseTool", "Fx", "Notify", "OpenShop", "State" }) do
+		local r = Instance.new("RemoteEvent")
+		r.Name = name
+		r.Parent = remotesFolder
+		Remotes[name] = r
+	end
+	for _, name in ipairs({ "ShopAction", "GetState" }) do
+		local r = Instance.new("RemoteFunction")
+		r.Name = name
+		r.Parent = remotesFolder
+		Remotes[name] = r
+	end
+
+	---------------------------------------------------------------------------
+	-- Мир
+	---------------------------------------------------------------------------
+	local zonesFolder = WorldBuilder.Build()
+	SnowService.Init(zonesFolder)
+	remotesFolder.Parent = ReplicatedStorage -- клиенты начинают работу, когда мир готов
+
+	local deps = {
+		DataService = DataService,
+		SnowService = SnowService,
+		ToolService = ToolService,
+		Remotes = Remotes,
+	}
+	ToolService.Init(deps)
+	ShopService.Init(deps)
+	DataService.Start()
+	SnowService.Start()
+
+	---------------------------------------------------------------------------
+	-- Синхронизация данных с клиентом
+	---------------------------------------------------------------------------
+	local function snapshot(data)
+		return {
+			Coins = math.floor(data.Coins),
+			TotalSnow = math.floor(data.TotalSnow),
+			Tools = data.Tools,
+			Upgrades = data.Upgrades,
+			Zones = data.Zones,
+		}
+	end
+
+	DataService.OnChanged(function(player, data)
+		Remotes.State:FireClient(player, snapshot(data))
+	end)
+
+	Remotes.GetState.OnServerInvoke = function(player)
+		local data = DataService.Get(player)
+		local waited = 0
+		while not data and waited < 10 and player.Parent do
+			waited = waited + task.wait(0.2)
+			data = DataService.Get(player)
+		end
+		return data and snapshot(data) or nil
+	end
+
+	---------------------------------------------------------------------------
+	-- Бонус за очищенный участок
+	---------------------------------------------------------------------------
+	SnowService.OnZoneCleared(function(zone, contributors)
+		for player, _ in pairs(contributors) do
+			local data = player.Parent and DataService.Get(player)
+			if data then
+				local bonus = math.floor(zone.cfg.Bonus * Config.ValueMult(data.Upgrades.Contract))
+				DataService.AddCoins(player, bonus)
+				Remotes.Fx:FireClient(player, "coins", bonus)
+				Remotes.Notify:FireClient(player,
+					string.format("«%s» очищен! Бонус +%d монет", zone.cfg.Name, bonus), "big")
+			end
+		end
+		Remotes.Fx:FireAllClients("cleared", zone.cfg.Center, zone.cfg.Size)
+	end)
+
+	---------------------------------------------------------------------------
+	-- Метель
+	---------------------------------------------------------------------------
+	task.spawn(function()
+		local b = Config.Blizzard
+		while true do
+			task.wait(math.random(b.MinInterval, b.MaxInterval))
+			SnowService.SetBlizzard(true)
+			Remotes.Notify:FireAllClients(
+				string.format("Метель! Снег идёт сильнее и стоит ×%.1f", b.ValueMult), "big")
+			task.wait(b.Duration)
+			SnowService.SetBlizzard(false)
+			Remotes.Notify:FireAllClients("Метель закончилась", "info")
+		end
+	end)
+
+	---------------------------------------------------------------------------
+	-- Игроки
+	---------------------------------------------------------------------------
+	local function onPlayerAdded(player)
+		if not DataService.Load(player) or not player.Parent then
+			return
+		end
+		ToolService.AddPlayer(player)
+		DataService.Changed(player)
+	end
+
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in ipairs(Players:GetPlayers()) do
+		task.spawn(onPlayerAdded, player)
+	end
+
+	Players.PlayerRemoving:Connect(function(player)
+		ToolService.RemovePlayer(player)
+		DataService.Release(player)
+	end)
+
+	started = deps
+	return deps
+end
+
+return Main

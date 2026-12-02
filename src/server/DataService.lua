@@ -79,25 +79,114 @@ local function refreshLeaderstats(player, data)
 	ls["Снег"].Value = math.floor(data.TotalSnow)
 end
 
+---------------------------------------------------------------------------
+-- Хранение. Запись в DataStore: { Version = 2, Data = <прогресс>, Lock = { JobId, Time } }.
+-- Lock — «замок сессии»: пока игрок на сервере, другие серверы не затирают его
+-- данные (иначе при переходе между серверами старый сервер мог сохранить
+-- устаревший прогресс поверх нового). Старые сохранения (просто таблица
+-- прогресса) переносятся автоматически.
+---------------------------------------------------------------------------
+local RECORD_VERSION = 2
+local SESSION_TIMEOUT = 600 -- сек: чужой замок старше этого считаем брошенным (сервер упал)
+local LOAD_ATTEMPTS = 5
+
+local function toRecord(old)
+	if type(old) ~= "table" then
+		return { Version = RECORD_VERSION }
+	end
+	if old.Version == RECORD_VERSION then
+		return old
+	end
+	return { Version = RECORD_VERSION, Data = old } -- старый формат
+end
+
+local function lockIsOurs(rec)
+	return rec.Lock ~= nil and rec.Lock.JobId == game.JobId
+end
+
+-- Захватывает замок и возвращает (data или nil, ok).
+local function loadKey(key)
+	for attempt = 1, LOAD_ATTEMPTS do
+		local force = attempt == LOAD_ATTEMPTS -- последняя попытка: забираем замок силой
+		local acquired = false
+		local success, result = pcall(function()
+			return store:UpdateAsync(key, function(old)
+				local rec = toRecord(old)
+				local lock = rec.Lock
+				acquired = false
+				if lock and lock.JobId ~= game.JobId and not force
+					and os.time() - (tonumber(lock.Time) or 0) < SESSION_TIMEOUT then
+					return nil -- игрок ещё сохраняется на другом сервере, подождём
+				end
+				rec.Lock = { JobId = game.JobId, Time = os.time() }
+				acquired = true
+				return rec
+			end)
+		end)
+		if success and acquired then
+			local rec = toRecord(result)
+			return rec.Data, true
+		end
+		if not success then
+			warn("[DataService] Ошибка загрузки", key, result)
+		end
+		if attempt < LOAD_ATTEMPTS then
+			task.wait(attempt)
+		end
+	end
+	return nil, false
+end
+
+-- Сохраняет, только если замок наш. release = снять замок (игрок ушёл).
+-- Возвращает true (записано), false (замок у другого сервера), nil (ошибка DataStore).
+local function saveKey(key, data, release)
+	for attempt = 1, 3 do
+		local written = false
+		local success, err = pcall(function()
+			store:UpdateAsync(key, function(old)
+				local rec = toRecord(old)
+				written = false
+				if not lockIsOurs(rec) then
+					return nil -- игрока уже забрал другой сервер — не затираем
+				end
+				rec.Data = data
+				rec.Lock = (not release) and { JobId = game.JobId, Time = os.time() } or nil
+				written = true
+				return rec
+			end)
+		end)
+		if success then
+			return written
+		end
+		warn("[DataService] Не удалось сохранить", key, err)
+		task.wait(attempt)
+	end
+	return nil
+end
+
+-- Для облачных тестов (tests/data_store.luau): работа с отдельным хранилищем.
+DataService._LoadKey = loadKey
+DataService._SaveKey = saveKey
+function DataService._SetStore(s)
+	store = s
+end
+
 function DataService.Load(player)
 	local data = nil
 	local ok = true
 	if store then
-		local success, result
-		for attempt = 1, 3 do
-			success, result = pcall(function()
-				return store:GetAsync(keyFor(player))
-			end)
-			if success then
-				break
-			end
-			task.wait(attempt)
+		data, ok = loadKey(keyFor(player))
+		if not ok and player.Parent then
+			warn("[DataService] Не удалось загрузить данные", player.Name)
+			player:Kick("Не получилось загрузить твой прогресс. Он в сохранности — зайди ещё раз через минуту.")
+			return nil
 		end
-		if success then
-			data = result
-		else
-			ok = false
-			warn("[DataService] Не удалось загрузить данные", player.Name, result)
+		if not player.Parent then
+			-- Игрок ушёл, пока грузились данные: сразу отдаём замок
+			if ok then
+				saveKey(keyFor(player), data, true)
+			end
+			return nil
 		end
 	end
 
@@ -108,21 +197,19 @@ function DataService.Load(player)
 	return data
 end
 
-function DataService.Save(player)
+function DataService.Save(player, release)
 	local data = profiles[player]
 	if not data or not loadedOk[player] or not store then
 		return
 	end
-	local success, err = pcall(function()
-		store:SetAsync(keyFor(player), data)
-	end)
-	if not success then
-		warn("[DataService] Не удалось сохранить", player.Name, err)
+	if saveKey(keyFor(player), data, release) == false then
+		-- Замок у другого сервера: дальше не сохраняем, чтобы не затереть новый прогресс
+		loadedOk[player] = false
 	end
 end
 
 function DataService.Release(player)
-	DataService.Save(player)
+	DataService.Save(player, true)
 	profiles[player] = nil
 	loadedOk[player] = nil
 end
@@ -174,7 +261,7 @@ function DataService.Start()
 		for _, player in ipairs(Players:GetPlayers()) do
 			pending = pending + 1
 			task.spawn(function()
-				DataService.Save(player)
+				DataService.Save(player, true)
 				pending = pending - 1
 			end)
 		end

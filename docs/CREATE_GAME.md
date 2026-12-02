@@ -28,3 +28,5 @@
   сообщить владельцу (возможно, нужен свежий cookie).
 - Публикация кода плейса по-прежнему через Open Cloud:
   `python3 tools/publish.py` (`ROBLOX_API_KEY`, заголовок `x-api-key`).
+- Перед публикацией: `python3 tools/cloud_test.py` (у ключа есть право
+  luau-execution-sessions:write). Публиковать только при зелёных тестах.

@@ -62,6 +62,17 @@ python3 tools/publish.py --saved  # только сохранить версию
 Настройки игры (название, публичность) меняет `tools/roblox_web.py` по
 cookie владельца из `ROBLOX_COOKIE`, см. `docs/CREATE_GAME.md`.
 
+### Проверка перед публикацией
+
+```bash
+python3 tools/cloud_test.py   # сохранить версию (без публикации) и прогнать tests/*.luau
+```
+
+Тесты идут в живом сервере Roblox (Open Cloud Luau Execution): ключу нужно
+ещё право `luau-execution-sessions:write`. Скрипты плейса там сами не
+стартуют, поэтому сервер вынесен в модуль `src/server/Main.lua`, и тест
+запускает его вручную. Публиковать стоит только при зелёных тестах.
+
 `tools/build_place.py` собирает плейс из `default.project.json` без Rojo:
 бинарный `.rbxl` (его принимает Open Cloud) или XML `.rbxlx`.
 
