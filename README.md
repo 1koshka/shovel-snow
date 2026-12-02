@@ -57,6 +57,9 @@ python3 tools/publish.py          # собрать .rbxl и опубликова
 python3 tools/publish.py --saved  # только сохранить версию, без публикации
 ```
 
+Настройки игры (название, публичность) меняет `tools/roblox_web.py` по
+cookie владельца из `ROBLOX_COOKIE`, см. `docs/CREATE_GAME.md`.
+
 `tools/build_place.py` собирает плейс из `default.project.json` без Rojo:
 бинарный `.rbxl` (его принимает Open Cloud) или XML `.rbxlx`.
 
