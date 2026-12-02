@@ -6,6 +6,11 @@
 
 ## Что уже сделано
 - **Игра создана:** Universe ID `10780492139`, Place ID `87734686567805`.
+- **Название:** «Shovel Snow». Кириллицу («Разгребать Снег» / «Разгребать снег»)
+  модерация Roblox отклоняет и в названии, и в описании — не повторять.
+- **Публичность:** пока приватная. `POST develop.roblox.com/v1/universes/{id}/activate`
+  вернул 409 «new creators have a brief waiting period». Владелец включает
+  Public сам после ожидания: create.roblox.com → игра → Settings → Privacy.
 - Среда `shovel-snow`: разрешён хост `apis.roblox.com`.
 - Владелец кладёт cookie `.ROBLOSECURITY` в переменную среды `ROBLOX_COOKIE`.
 
