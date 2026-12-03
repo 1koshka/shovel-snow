@@ -92,7 +92,7 @@ local function rebuild(player)
 	if not entry then
 		return
 	end
-	local ids = player:GetAttribute("Pets") or ""
+	local ids = entry.getIds()
 	if ids == entry.ids then
 		return
 	end
@@ -100,9 +100,9 @@ local function rebuild(player)
 	clear(entry)
 	local i = 0
 	for id in string.gmatch(ids, "[^,]+") do
-		i += 1
-		local model = buildModel(id)
-		if model and SLOTS[i] then
+		local model = SLOTS[i + 1] and buildModel(id)
+		if model then
+			i += 1
 			model.Parent = folder
 			table.insert(entry.models, { model = model, offset = SLOTS[i], pos = nil, yaw = 0,
 				phase = i * 1.7 })
@@ -111,7 +111,16 @@ local function rebuild(player)
 end
 
 local function track(player)
-	tracked[player] = { ids = nil, models = {} }
+	tracked[player] = {
+		ids = nil,
+		models = {},
+		getChar = function()
+			return player.Character
+		end,
+		getIds = function()
+			return player:GetAttribute("Pets") or ""
+		end,
+	}
 	player:GetAttributeChangedSignal("Pets"):Connect(function()
 		rebuild(player)
 	end)
@@ -126,13 +135,15 @@ local function untrack(player)
 	end
 end
 
-local function step(dt)
-	local cam = workspace.CurrentCamera
-	local camPos = cam and cam.CFrame.Position
-	local now = os.clock()
+local function step(dt, camPos, now)
+	if not camPos then
+		local cam = workspace.CurrentCamera
+		camPos = cam and cam.CFrame.Position
+	end
+	now = now or os.clock()
 	local alpha = 1 - math.exp(-FOLLOW_SPEED * dt)
-	for player, entry in pairs(tracked) do
-		local char = player.Character
+	for _, entry in pairs(tracked) do
+		local char = entry.getChar()
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local visible = root ~= nil and camPos ~= nil and (root.Position - camPos).Magnitude < MAX_DIST
@@ -181,6 +192,23 @@ function Pets.Start()
 	RunService.RenderStepped:Connect(step)
 end
 
-Pets._BuildModel = buildModel -- для облачного теста
+-- Для облачного теста (там нет LocalPlayer и кадров)
+Pets._BuildModel = buildModel
+Pets._Step = step
+function Pets._TrackFake(key, char, ids)
+	tracked[key] = {
+		ids = nil,
+		models = {},
+		getChar = function()
+			return char
+		end,
+		getIds = function()
+			return ids
+		end,
+	}
+	rebuild(key)
+	return tracked[key]
+end
+Pets._Untrack = untrack
 
 return Pets

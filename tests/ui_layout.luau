@@ -1,0 +1,200 @@
+-- Облачный тест интерфейса на экранах телефонов и планшета. Интерфейс
+-- строится в рамку размером с экран (минус верхняя полоса Roblox), сервер
+-- Roblox сам считает раскладку. Проверяем: всё на экране, кнопки слева не
+-- налезают друг на друга, текст влезает в свои рамки (TextFits), мелкий
+-- масштабируемый текст читается.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local StarterPlayer = game:GetService("StarterPlayer")
+local StarterGui = game:GetService("StarterGui")
+
+local results = { passed = {}, failed = {}, logs = {} }
+local function check(name, ok, detail)
+	table.insert(ok and results.passed or results.failed,
+		ok and name or (name .. (detail ~= nil and (" — " .. tostring(detail)) or "")))
+end
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local server = ServerScriptService:WaitForChild("Server")
+local DataService = require(server:WaitForChild("DataService"))
+local Goals = require(server:WaitForChild("GoalsService"))
+local client = StarterPlayer:WaitForChild("StarterPlayerScripts"):WaitForChild("Client")
+local UI = require(client:WaitForChild("UI"))
+
+-- Экраны в точках, уже без верхней полосы Roblox (36)
+local SCREENS = {
+	{ "маленький телефон", 640, 324 },
+	{ "iPhone SE", 667, 339 },
+	{ "iPhone 14", 844, 354 },
+	{ "планшет", 1024, 732 },
+}
+
+-- Состояние «середины игры» с длинными числами
+local d = DataService._DefaultData()
+Goals.CheckDay(d, 1800000000)
+d.Coins = 123456789
+d.TotalSnow = 98765
+d.Tools.Blower = true
+d.Upgrades = { Capacity = 4, Boots = 2, Contract = 11 }
+for i = 1, 6 do
+	d.Zones[Config.Zones[i].Id] = true
+end
+d.Pets = { Fox = 2, Snowman = 1, Owl = 1 }
+d.Stats.Rebirths = 2
+local state = {
+	Coins = d.Coins, TotalSnow = d.TotalSnow, Tools = d.Tools, Upgrades = d.Upgrades, Zones = d.Zones,
+	Stats = d.Stats, Achievements = d.Achievements, Daily = d.Daily, Settings = d.Settings, Pets = d.Pets,
+}
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "LayoutTest"
+screenGui.Parent = StarterGui
+
+local function shown(obj, root)
+	while obj and obj ~= root do
+		if obj:IsA("GuiObject") and not obj.Visible then
+			return false
+		end
+		obj = obj.Parent
+	end
+	return true
+end
+
+-- Ближайший предок-ScrollingFrame: внутри него можно быть ниже края
+local function inScroll(obj, root)
+	obj = obj.Parent
+	while obj and obj ~= root do
+		if obj:IsA("ScrollingFrame") then
+			return true
+		end
+		obj = obj.Parent
+	end
+	return false
+end
+
+local function rectOf(o)
+	return o.AbsolutePosition, o.AbsolutePosition + o.AbsoluteSize
+end
+
+local function overlap(a, b)
+	local a0, a1 = rectOf(a)
+	local b0, b1 = rectOf(b)
+	return a0.X < b1.X - 1 and b0.X < a1.X - 1 and a0.Y < b1.Y - 1 and b0.Y < a1.Y - 1
+end
+
+local function checkTexts(where, root, frame)
+	local bad, tiny, outside = {}, {}, {}
+	local r0, r1 = rectOf(root)
+	for _, o in ipairs(frame:GetDescendants()) do
+		if (o:IsA("TextLabel") or o:IsA("TextButton")) and o.Text ~= "" and shown(o, root) then
+			if o.TextScaled then
+				if o.TextBounds.Y < 9 then
+					table.insert(tiny, o.Text)
+				end
+			elseif not o.TextFits then
+				table.insert(bad, string.format("«%s» (%dx%d, нужно %dx%d)", o.Text, o.AbsoluteSize.X,
+					o.AbsoluteSize.Y, o.TextBounds.X, o.TextBounds.Y))
+			end
+		end
+		if o:IsA("GuiObject") and shown(o, root) and not inScroll(o, root) and o.AbsoluteSize.X > 0 then
+			local p0, p1 = rectOf(o)
+			if p0.X < r0.X - 1 or p0.Y < r0.Y - 1 or p1.X > r1.X + 1 or p1.Y > r1.Y + 1 then
+				table.insert(outside, o:GetFullName():gsub("^.-LayoutTest%.", ""))
+			end
+		end
+	end
+	check(where .. ": текст влезает", #bad == 0, table.concat(bad, "; "))
+	check(where .. ": мелкий текст читается", #tiny == 0, table.concat(tiny, "; "))
+	check(where .. ": всё на экране", #outside == 0, table.concat(outside, "; "))
+end
+
+local function settle()
+	task.wait(0.15)
+end
+
+local ok, err = pcall(function()
+	for _, sc in ipairs(SCREENS) do
+		local name, w, h = sc[1], sc[2], sc[3]
+		local root = Instance.new("Frame")
+		root.Name = "Screen"
+		root.Size = UDim2.fromOffset(w, h)
+		root.BackgroundTransparency = 1
+		root.Parent = screenGui
+		UI.Build(function() end, function() end, root)
+		UI.SetState(state)
+		UI.SetSettings(state.Settings)
+		UI.SetLoad(37, 70)
+		settle()
+
+		-- Кнопки и панели слева
+		local hud = {}
+		for _, n in ipairs({ "Coins", "Load", "ShopButton", "GoalsButton", "PetsButton", "MusicToggle",
+			"SfxToggle", "Version" }) do
+			local o = root:FindFirstChild(n)
+			check(name .. ": есть " .. n, o ~= nil)
+			table.insert(hud, o)
+		end
+		local clash = {}
+		local bottom = 0
+		for i = 1, #hud do
+			if hud[i] then
+				bottom = math.max(bottom, hud[i].AbsolutePosition.Y + hud[i].AbsoluteSize.Y - root.AbsolutePosition.Y)
+			end
+			for j = i + 1, #hud do
+				if hud[i] and hud[j] and overlap(hud[i], hud[j]) then
+					table.insert(clash, hud[i].Name .. "/" .. hud[j].Name)
+				end
+			end
+		end
+		check(name .. ": элементы слева не налезают друг на друга", #clash == 0, table.concat(clash, ", "))
+		table.insert(results.logs, string.format("%s %dx%d: левая колонка до y=%d (%.0f%% высоты)", name, w, h,
+			bottom, bottom / h * 100))
+		checkTexts(name .. ", экран", root, root)
+		local sizes = {}
+		for _, n in ipairs({ "ShopButton", "GoalsButton", "PetsButton" }) do
+			local b = root:FindFirstChild(n)
+			table.insert(sizes, string.format("%s «%s» %d", n, b.Text, b.TextBounds.Y))
+			check(name .. ": текст кнопки " .. n .. " не мельче 12", b.TextBounds.Y >= 12, b.TextBounds.Y)
+		end
+		table.insert(results.logs, name .. ": " .. table.concat(sizes, ", "))
+
+		-- Уведомления
+		UI.Notify("🎉 Новый питомец: 🟡 Северный олень (+50%)!", "big")
+		UI.Notify("Снег сдан: +1 234 567 монет", "good")
+		settle()
+		checkTexts(name .. ", уведомления", root, root:FindFirstChild("Toasts"))
+		local toasts = root:FindFirstChild("Toasts")
+		for _, t in ipairs(toasts:GetChildren()) do
+			if t:IsA("Frame") then
+				local covers = {}
+				for _, o in ipairs(hud) do
+					if o and overlap(t, o) then
+						table.insert(covers, o.Name)
+					end
+				end
+				check(name .. ": уведомление не закрывает кнопки слева", #covers == 0, table.concat(covers, ", "))
+				break
+			end
+		end
+
+		-- Магазин, все вкладки
+		local shop = root:FindFirstChild("Shop")
+		for _, tab in ipairs({ "Tools", "Upgrades", "Zones", "Pets", "Rebirth" }) do
+			UI.OpenShop(tab)
+			settle()
+			checkTexts(name .. ", магазин/" .. tab, root, shop)
+		end
+		shop.Visible = false
+
+		-- Цели
+		UI.ToggleGoals()
+		settle()
+		checkTexts(name .. ", задания", root, root:FindFirstChild("Goals"))
+
+		root:Destroy()
+	end
+end)
+check("тест без ошибок", ok, err)
+screenGui:Destroy()
+return results

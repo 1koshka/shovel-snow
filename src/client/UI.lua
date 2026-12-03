@@ -74,16 +74,22 @@ local settingFn = nil
 local settingButtons = {} -- [key] = { button, on }
 
 local SETTING_TEXT = {
-	Music = { on = "🎵 Музыка", off = "🎵 Музыка" },
-	Sfx = { on = "🔊 Звуки", off = "🔇 Звуки" },
+	Music = { on = "🎵 Музыка", off = "🎵 Музыка", short = "🎵" },
+	Sfx = { on = "🔊 Звуки", off = "🔇 Звуки", short = "🔊", shortOff = "🔇" },
 }
+local compact = false -- короткий экран (телефон): кнопки слева в два ряда
 
 local function paintSetting(key)
 	local b = settingButtons[key]
 	if not b then
 		return
 	end
-	b.button.Text = b.on and SETTING_TEXT[key].on or SETTING_TEXT[key].off
+	local t = SETTING_TEXT[key]
+	if compact then
+		b.button.Text = b.on and t.short or (t.shortOff or t.short)
+	else
+		b.button.Text = b.on and t.on or t.off
+	end
 	b.button.BackgroundColor3 = b.on and COLORS.panel2 or COLORS.panel
 	b.button.TextTransparency = b.on and 0 or 0.5
 end
@@ -95,10 +101,12 @@ function UI.SetSettings(settings)
 	end
 end
 
-function UI.Build(onShopAction, onSetting)
+-- root — только для облачного теста: строить интерфейс в готовую рамку
+-- размером с экран телефона (там нет игрока и PlayerGui).
+function UI.Build(onShopAction, onSetting, root)
 	shopActionFn = onShopAction
 	settingFn = onSetting
-	gui = make("ScreenGui", {
+	gui = root or make("ScreenGui", {
 		Name = "SnowHUD",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = false,
@@ -117,7 +125,7 @@ function UI.Build(onShopAction, onSetting)
 	}, { corner(12), stroke(COLORS.gold, 2) })
 	label({
 		Text = "🪙",
-		Size = UDim2.fromOffset(40, 46),
+		Size = UDim2.new(0, 40, 1, 0),
 		TextSize = 26,
 		Parent = coinsBox,
 	})
@@ -144,7 +152,7 @@ function UI.Build(onShopAction, onSetting)
 	}, { corner(12), stroke(COLORS.accent, 2) })
 	local barBg = make("Frame", {
 		Size = UDim2.new(1, -16, 0, 22),
-		Position = UDim2.fromOffset(8, 9),
+		Position = UDim2.new(0, 8, 0.5, -11),
 		BackgroundColor3 = COLORS.panel2,
 		Parent = loadBox,
 	}, { corner(8) })
@@ -243,7 +251,7 @@ function UI.Build(onShopAction, onSetting)
 	end
 
 	-- Номер версии плейса — тестировщик указывает его в отчёте
-	label({
+	local versionLabel = label({
 		Name = "Version",
 		Text = "v" .. tostring(game.PlaceVersion),
 		Position = UDim2.fromOffset(16, 286),
@@ -270,6 +278,50 @@ function UI.Build(onShopAction, onSetting)
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
+
+	-- Раскладка кнопок слева и уведомлений под размер экрана
+	local mainButtons = { shopBtn, goalsBtn, petsBtn }
+	for _, b in ipairs(mainButtons) do
+		b.TextScaled = true
+		make("UITextSizeConstraint", { MaxTextSize = 20, Parent = b })
+		make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6),
+			PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = b })
+	end
+	local function place(o, x, y, w, h)
+		o.Position = UDim2.fromOffset(x, y)
+		o.Size = UDim2.fromOffset(w, h)
+	end
+	local function layoutHud()
+		local size = gui.AbsoluteSize
+		compact = size.Y < 500
+		if compact then
+			place(coinsBox, 12, 12, 190, 40)
+			place(loadBox, 12, 58, 190, 34)
+			place(shopBtn, 12, 98, 92, 36)
+			place(goalsBtn, 110, 98, 92, 36)
+			place(petsBtn, 12, 140, 92, 36)
+			place(settingButtons.Music.button, 110, 140, 43, 36)
+			place(settingButtons.Sfx.button, 159, 140, 43, 36)
+			place(versionLabel, 16, 180, 80, 16)
+		else
+			place(coinsBox, 12, 12, 190, 46)
+			place(loadBox, 12, 64, 190, 40)
+			place(shopBtn, 12, 110, 190, 40)
+			place(goalsBtn, 12, 156, 190, 40)
+			place(petsBtn, 12, 202, 190, 40)
+			place(settingButtons.Music.button, 12, 248, 92, 32)
+			place(settingButtons.Sfx.button, 110, 248, 92, 32)
+			place(versionLabel, 16, 286, 80, 16)
+		end
+		paintSetting("Music")
+		paintSetting("Sfx")
+		-- Уведомления по центру, но не поверх кнопок слева
+		local width = math.min(420, size.X - 226)
+		local x = math.max(214, (size.X - width) / 2)
+		place(toastHolder, x, 10, width, 200)
+	end
+	layoutHud()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutHud)
 
 	UI.BuildShop()
 	UI.BuildGoals()
@@ -586,9 +638,11 @@ function UI.RefreshShop()
 			bonus += p.Bonus
 			inBest[id] = (inBest[id] or 0) + 1
 		end
-		card(1, #best > 0 and ("🐾 Надеты: " .. table.concat(names, ", ")) or "🐾 Питомцев пока нет",
-			string.format("Лучшие %d питомца надеваются сами и ходят за тобой. Монеты +%d%%. Питомцы остаются после перерождения.",
-				Config.PetSlots, math.floor(bonus * 100 + 0.5)),
+		card(1, #best > 0 and string.format("🐾 Питомцы: монеты +%d%%", math.floor(bonus * 100 + 0.5))
+			or "🐾 Питомцев пока нет",
+			#best > 0 and ("Надеты: " .. table.concat(names, ", ") .. ". Лучшие " .. Config.PetSlots
+				.. " надеваются сами и остаются после перерождения.")
+				or ("Открой яйцо! Лучшие " .. Config.PetSlots .. " питомца ходят за тобой и дают бонус к монетам."),
 			"—", false, function() end)
 		for i, egg in ipairs(Config.Eggs) do
 			local parts = {}
