@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local UI = require(script:WaitForChild("UI"))
 local Effects = require(script:WaitForChild("Effects"))
+local Sounds = require(script:WaitForChild("Sounds"))
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -20,16 +21,23 @@ local state = nil
 -- Барьеры и таблички участков
 ---------------------------------------------------------------------------
 local zoneBoards = {}
+local knownUnlocked = nil -- [zoneId] = true; nil до первого состояния
 
 local function applyZoneLocks()
 	if not state then
 		return
 	end
+	local first = knownUnlocked == nil
+	knownUnlocked = knownUnlocked or {}
 	for _, cfg in ipairs(Config.Zones) do
 		local folder = zonesFolder:FindFirstChild(cfg.Id)
 		local barrier = folder and folder:FindFirstChild("Barrier")
 		if barrier then
 			local unlocked = state.Zones[cfg.Id] == true
+			if unlocked and not knownUnlocked[cfg.Id] and not first then
+				Sounds.Play("Unlock")
+			end
+			knownUnlocked[cfg.Id] = unlocked or nil
 			for _, p in ipairs(barrier:GetDescendants()) do
 				if p:IsA("BasePart") then
 					-- Локальное изменение: для этого игрока стена исчезает
@@ -145,11 +153,13 @@ local function startUsing(tool)
 				swingShovel(tool)
 			elseif jet then
 				jet.Enabled = true
+				Sounds.SetBlowing(true)
 			end
 			task.wait(cfg.Cooldown)
 		end
 		if jet then
 			jet.Enabled = false
+			Sounds.SetBlowing(false)
 		end
 		loopRunning = false
 	end)
@@ -220,11 +230,27 @@ end)
 ---------------------------------------------------------------------------
 UI.Build(function(action, id)
 	local ok, msg = Remotes.ShopAction:InvokeServer(action, id)
+	Sounds.Play(ok and "Buy" or "Deny")
 	UI.Notify(msg or "Ошибка", ok and "good" or "warn")
+end, function(key, on)
+	-- переключатели «Музыка» и «Звуки»
+	if key == "Music" then
+		Sounds.SetMusic(on)
+	else
+		Sounds.SetSfx(on)
+	end
+	Remotes.SetSetting:FireServer(key, on)
 end)
 
+local settingsApplied = false
 local function onState(s)
 	state = s
+	if not settingsApplied and s.Settings then
+		settingsApplied = true
+		Sounds.SetMusic(s.Settings.Music ~= false)
+		Sounds.SetSfx(s.Settings.Sfx ~= false)
+		UI.SetSettings(s.Settings)
+	end
 	UI.SetState(s)
 	applyZoneLocks()
 end
@@ -237,14 +263,25 @@ task.spawn(function()
 	end
 end)
 
+local wasFull = false
 local function onLoadChanged()
-	UI.SetLoad(player:GetAttribute("Load") or 0, player:GetAttribute("Capacity") or Config.BaseCapacity)
+	local load = player:GetAttribute("Load") or 0
+	local cap = player:GetAttribute("Capacity") or Config.BaseCapacity
+	UI.SetLoad(load, cap)
+	local full = load >= cap - 1e-3
+	if full and not wasFull then
+		Sounds.Play("Full")
+	end
+	wasFull = full
 end
 player:GetAttributeChangedSignal("Load"):Connect(onLoadChanged)
 player:GetAttributeChangedSignal("Capacity"):Connect(onLoadChanged)
 onLoadChanged()
 
 Remotes.Notify.OnClientEvent:Connect(function(text, kind)
+	if kind == "big" then
+		Sounds.Play("Reward")
+	end
 	UI.Notify(text, kind)
 end)
 Remotes.OpenShop.OnClientEvent:Connect(function()
@@ -257,11 +294,17 @@ local coinFlushScheduled = false
 Remotes.Fx.OnClientEvent:Connect(function(kind, a, b, c)
 	if kind == "scoop" then
 		Effects.Scoop(a, b)
+		Sounds.PlayAt("Scoop", a)
 	elseif kind == "throw" then
 		Effects.Throw(a, b, c)
+		task.delay(math.clamp((b - a).Magnitude / 35, 0.4, 1.3), Sounds.PlayAt, "Land", b)
 	elseif kind == "cleared" then
 		Effects.Cleared(a, b)
+		Sounds.PlayAt("Cleared", a)
+	elseif kind == "sfx" then
+		Sounds.Play(a)
 	elseif kind == "coins" then
+		Sounds.Play("Coins")
 		pendingCoins = pendingCoins + a
 		if not coinFlushScheduled then
 			coinFlushScheduled = true
@@ -280,11 +323,15 @@ end)
 -- Погода
 ---------------------------------------------------------------------------
 Effects.StartSnowfall()
+Sounds.Start()
 workspace:GetAttributeChangedSignal("Blizzard"):Connect(function()
-	Effects.SetBlizzard(workspace:GetAttribute("Blizzard") == true)
+	local on = workspace:GetAttribute("Blizzard") == true
+	Effects.SetBlizzard(on)
+	Sounds.SetBlizzard(on)
 end)
 if workspace:GetAttribute("Blizzard") then
 	Effects.SetBlizzard(true)
+	Sounds.SetBlizzard(true)
 end
 
 ---------------------------------------------------------------------------

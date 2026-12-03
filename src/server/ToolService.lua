@@ -230,6 +230,7 @@ function ToolService.Sell(player)
 	s.loadValue = 0
 	DataService.Changed(player)
 	refreshLoad(player)
+	Remotes.Fx:FireClient(player, "sfx", "Sell")
 	Remotes.Fx:FireClient(player, "coins", coins)
 	notify(player, string.format("Снег сдан: +%d монет", coins), "good")
 	GoalsService.Record(player, { Snow = sold, Sold = sold, Earned = coins })

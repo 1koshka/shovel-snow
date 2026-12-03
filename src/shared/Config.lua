@@ -411,4 +411,36 @@ function Config.ValueMult(contractLevel)
 	return 1 + Config.ContractPerLevel * (contractLevel or 0)
 end
 
+---------------------------------------------------------------------------
+-- Звуки и музыка. Только бесплатные библиотеки, которые Roblox разрешает
+-- во всех играх: Pro Sound Effects, APM Music, DistroKid, сам Roblox.
+-- Что все звуки грузятся, проверяет tests/sounds.luau.
+---------------------------------------------------------------------------
+Config.Sounds = {
+	Scoop = { Ids = { 9119317907, 9119318062 }, Volume = 0.45, Gap = 0.12, Range = 70 }, -- лопата в снегу
+	Land = { Ids = { 9119310905, 9119310356 }, Volume = 0.3, Gap = 0.3, Range = 90 }, -- снег падает
+	Blower = { Ids = { 9116247699 }, Volume = 0.3, Looped = true }, -- мотор снегоуборщика
+	Coins = { Ids = { 9113849492 }, Volume = 0.4, Gap = 0.9 },
+	Sell = { Ids = { 9113728625 }, Volume = 0.5, Gap = 0.3 }, -- касса при сдаче снега
+	Full = { Ids = { 12221990 }, Volume = 0.5, Gap = 1 }, -- ведро полное
+	Buy = { Ids = { 10066947742 }, Volume = 0.6, Gap = 0.1 },
+	Deny = { Ids = { 9119717523 }, Volume = 0.5, Gap = 0.1 },
+	Reward = { Ids = { 9126073001 }, Volume = 0.5, Gap = 0.5 }, -- задание, достижение, награда
+	Cleared = { Ids = { 9116395089 }, Volume = 0.6, Gap = 0.5, Range = 160 }, -- участок очищен
+	Unlock = { Ids = { 9114855870 }, Volume = 0.6, Gap = 0.3 }, -- ледяная стена разбилась
+	Wind = { Ids = { 9114057128 }, Volume = 0.12, Looped = true }, -- ветер, в метель громче
+	Click = { Ids = { 15675059323 }, Volume = 0.35, Gap = 0.05 },
+}
+Config.WindBlizzardVolume = 0.55
+
+Config.Music = {
+	Volume = 0.22,
+	Ids = {
+		9046740461, -- APM: Winter Holidays
+		1838091800, -- APM: Winter Sunshine
+		103630142893067, -- DistroKid: Lofi Study Beats (Snow Day)
+		99418398003871, -- DistroKid: Sleepy Snow Day
+	},
+}
+
 return Config

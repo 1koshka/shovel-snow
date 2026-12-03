@@ -44,6 +44,8 @@ local SnowService, ToolService = deps.SnowService, deps.ToolService
 
 test("мир построен", function()
 	check("Remotes в ReplicatedStorage", ReplicatedStorage:FindFirstChild("Remotes") ~= nil)
+	check("Remote настроек (музыка/звуки)", deps.Remotes.SetSetting ~= nil
+		and deps.Remotes.SetSetting:IsA("RemoteEvent"))
 	local zones = workspace:FindFirstChild("Zones")
 	check("все участки созданы", zones and #zones:GetChildren() == #Config.Zones, zones and #zones:GetChildren())
 	local expectedCells = 0

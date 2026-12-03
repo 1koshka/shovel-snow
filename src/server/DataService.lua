@@ -38,6 +38,7 @@ local function defaultData()
 		Achievements = {},
 		Daily = { Day = 0, Streak = 0, Tasks = {}, AllDone = false },
 		Weekly = { Week = 0, Snow = 0 },
+		Settings = { Music = true, Sfx = true },
 	}
 end
 

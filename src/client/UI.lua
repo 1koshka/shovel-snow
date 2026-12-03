@@ -5,6 +5,7 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local player = Players.LocalPlayer
 local UI = {}
@@ -69,9 +70,34 @@ local currentTab = "Tools"
 local rebirthConfirm = false
 local state = nil
 local shopActionFn = nil
+local settingFn = nil
+local settingButtons = {} -- [key] = { button, on }
 
-function UI.Build(onShopAction)
+local SETTING_TEXT = {
+	Music = { on = "🎵 Музыка", off = "🎵 Музыка" },
+	Sfx = { on = "🔊 Звуки", off = "🔇 Звуки" },
+}
+
+local function paintSetting(key)
+	local b = settingButtons[key]
+	if not b then
+		return
+	end
+	b.button.Text = b.on and SETTING_TEXT[key].on or SETTING_TEXT[key].off
+	b.button.BackgroundColor3 = b.on and COLORS.panel2 or COLORS.panel
+	b.button.TextTransparency = b.on and 0 or 0.5
+end
+
+function UI.SetSettings(settings)
+	for key, b in pairs(settingButtons) do
+		b.on = settings[key] ~= false
+		paintSetting(key)
+	end
+end
+
+function UI.Build(onShopAction, onSetting)
 	shopActionFn = onShopAction
+	settingFn = onSetting
 	gui = make("ScreenGui", {
 		Name = "SnowHUD",
 		ResetOnSpawn = false,
@@ -148,6 +174,7 @@ function UI.Build(onShopAction)
 		Parent = gui,
 	}, { corner(12), stroke(Color3.fromRGB(90, 20, 20), 2) })
 	shopBtn.Activated:Connect(function()
+		Sounds.Play("Click")
 		UI.ToggleShop()
 	end)
 
@@ -164,14 +191,41 @@ function UI.Build(onShopAction)
 		Parent = gui,
 	}, { corner(12), stroke(Color3.fromRGB(20, 50, 100), 2) })
 	goalsBtn.Activated:Connect(function()
+		Sounds.Play("Click")
 		UI.ToggleGoals()
 	end)
+
+	-- Переключатели музыки и звуков
+	for i, key in ipairs({ "Music", "Sfx" }) do
+		local btn = make("TextButton", {
+			Name = key .. "Toggle",
+			Size = UDim2.fromOffset(92, 32),
+			Position = UDim2.fromOffset(12 + (i - 1) * 98, 202),
+			BackgroundColor3 = COLORS.panel2,
+			BackgroundTransparency = 0.15,
+			Text = SETTING_TEXT[key].on,
+			TextColor3 = COLORS.text,
+			TextSize = 15,
+			Font = Enum.Font.GothamBold,
+			Parent = gui,
+		}, { corner(10), stroke(COLORS.panel, 1) })
+		settingButtons[key] = { button = btn, on = true }
+		btn.Activated:Connect(function()
+			local b = settingButtons[key]
+			b.on = not b.on
+			paintSetting(key)
+			if settingFn then
+				settingFn(key, b.on)
+			end
+			Sounds.Play("Click")
+		end)
+	end
 
 	-- Номер версии плейса — тестировщик указывает его в отчёте
 	label({
 		Name = "Version",
 		Text = "v" .. tostring(game.PlaceVersion),
-		Position = UDim2.fromOffset(16, 200),
+		Position = UDim2.fromOffset(16, 240),
 		Size = UDim2.fromOffset(80, 16),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = COLORS.muted,

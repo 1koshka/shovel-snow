@@ -30,7 +30,7 @@ function Main.Start()
 	local remotesFolder = Instance.new("Folder")
 	remotesFolder.Name = "Remotes"
 	local Remotes = {}
-	for _, name in ipairs({ "UseTool", "Fx", "Notify", "OpenShop", "State" }) do
+	for _, name in ipairs({ "UseTool", "Fx", "Notify", "OpenShop", "State", "SetSetting" }) do
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
 		r.Parent = remotesFolder
@@ -78,11 +78,20 @@ function Main.Start()
 			Stats = data.Stats,
 			Achievements = data.Achievements,
 			Daily = data.Daily,
+			Settings = data.Settings,
 		}
 	end
 
 	DataService.OnChanged(function(player, data)
 		Remotes.State:FireClient(player, snapshot(data))
+	end)
+
+	-- Настройки игрока (музыка, звуки) — сохраняются вместе с прогрессом
+	Remotes.SetSetting.OnServerEvent:Connect(function(player, key, value)
+		local data = DataService.Get(player)
+		if data and (key == "Music" or key == "Sfx") and type(value) == "boolean" then
+			data.Settings[key] = value
+		end
 	end)
 
 	Remotes.GetState.OnServerInvoke = function(player)

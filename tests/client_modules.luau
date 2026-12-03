@@ -22,4 +22,13 @@ if ok then
 		table.insert(type(UI[fn]) == "function" and results.passed or results.failed, "UI." .. fn)
 	end
 end
+local okS, Sounds = pcall(require, client:FindFirstChild("Sounds"))
+if okS then
+	for _, fn in ipairs({ "Play", "PlayAt", "SetBlowing", "SetBlizzard", "SetMusic", "SetSfx", "Start" }) do
+		table.insert(type(Sounds[fn]) == "function" and results.passed or results.failed, "Sounds." .. fn)
+	end
+end
+if ok then
+	table.insert(type(UI.SetSettings) == "function" and results.passed or results.failed, "UI.SetSettings")
+end
 return results
