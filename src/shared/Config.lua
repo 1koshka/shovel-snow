@@ -415,6 +415,34 @@ function Config.ValueMult(contractLevel)
 end
 
 ---------------------------------------------------------------------------
+-- Обучение для новичка: цели по порядку, за каждую — награда. Done(data,
+-- flags) — выполнено ли (flags.Full — ведро наполнялось). Target — куда
+-- ведёт золотой луч: Zone:<Id>, Sell, Shop, Gate:<Id>.
+---------------------------------------------------------------------------
+Config.Tutorial = {
+	{ Text = "Набери полное ведро снега", Reward = 25, Target = "Zone:Path",
+		Done = function(d, f)
+			return f.Full == true or d.Stats.Sold > 0
+		end },
+	{ Text = "Сдай снег в контейнер", Reward = 50, Target = "Sell",
+		Done = function(d)
+			return d.Stats.Sold > 0
+		end },
+	{ Text = "Купи «Широкую лопату» в магазине", Reward = 100, Target = "Shop",
+		Done = function(d)
+			return d.Tools.WideShovel == true
+		end },
+	{ Text = "Открой участок «Задний двор»", Reward = 150, Target = "Gate:Backyard",
+		Done = function(d)
+			return d.Zones.Backyard == true
+		end },
+	{ Text = "Купи снегоуборщик в магазине", Reward = 300, Target = "Shop",
+		Done = function(d)
+			return d.Tools.Blower == true
+		end },
+}
+
+---------------------------------------------------------------------------
 -- Питомцы. Яйца покупаются за монеты. Питомцы не теряются при
 -- перерождении. Лучшие PetSlots питомцев сами надеваются, ходят за игроком
 -- и складывают свои бонусы к монетам.

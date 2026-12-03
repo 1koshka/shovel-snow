@@ -44,7 +44,7 @@ d.Pets = { Fox = 2, Snowman = 1, Owl = 1 }
 d.Stats.Rebirths = 2
 local state = {
 	Coins = d.Coins, TotalSnow = d.TotalSnow, Tools = d.Tools, Upgrades = d.Upgrades, Zones = d.Zones,
-	Stats = d.Stats, Achievements = d.Achievements, Daily = d.Daily, Settings = d.Settings, Pets = d.Pets,
+	Stats = d.Stats, Achievements = d.Achievements, Daily = d.Daily, Settings = d.Settings, Pets = d.Pets, Tutorial = 4,
 }
 
 local screenGui = Instance.new("ScreenGui")
@@ -164,6 +164,13 @@ local ok, err = pcall(function()
 		UI.Notify("Снег сдан: +1 234 567 монет", "good")
 		settle()
 		checkTexts(name .. ", уведомления", root, root:FindFirstChild("Toasts"))
+		local obj = root:FindFirstChild("Toasts"):FindFirstChild("Objective")
+		check(name .. ": плашка цели обучения видна", obj ~= nil)
+		if obj then
+			local tl = obj:FindFirstChild("Text")
+			table.insert(results.logs, string.format("%s: цель «%s», шрифт %d", name, tl.Text, tl.TextBounds.Y))
+			check(name .. ": текст цели не мельче 11", tl.TextBounds.Y >= 11, tl.TextBounds.Y)
+		end
 		local toasts = root:FindFirstChild("Toasts")
 		for _, t in ipairs(toasts:GetChildren()) do
 			if t:IsA("Frame") then

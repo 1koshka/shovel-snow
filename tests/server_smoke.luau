@@ -63,6 +63,13 @@ test("мир построен", function()
 		#CollectionService:GetTagged("SellPoint") == #Config.Zones + 1, #CollectionService:GetTagged("SellPoint"))
 	check("прилавок магазина", #CollectionService:GetTagged("ShopPoint") == 1)
 	check("прилавок питомцев", #CollectionService:GetTagged("PetShopPoint") == 1)
+	for i, step in ipairs(Config.Tutorial) do
+		local kind, arg = step.Target:match("^(%w+):?(%w*)$")
+		if kind == "Gate" then
+			local folder = zones:FindFirstChild(arg)
+			check("цель обучения " .. i .. ": ворота найдены", folder ~= nil and folder:FindFirstChild("Gate", true) ~= nil)
+		end
+	end
 	local petShop = workspace:FindFirstChild("PetShop", true)
 	if petShop then
 		local cf, size = petShop:GetBoundingBox()

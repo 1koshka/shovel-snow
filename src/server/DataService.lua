@@ -40,6 +40,7 @@ local function defaultData()
 		Weekly = { Week = 0, Snow = 0 },
 		Settings = { Music = true, Sfx = true },
 		Pets = {}, -- [Id питомца] = сколько штук
+		Tutorial = 1, -- номер цели обучения (больше числа целей — пройдено)
 	}
 end
 

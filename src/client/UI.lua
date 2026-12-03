@@ -377,7 +377,7 @@ function UI.Notify(text, kind)
 	-- не больше 4 сообщений одновременно
 	local toasts = {}
 	for _, c in ipairs(toastHolder:GetChildren()) do
-		if c:IsA("Frame") then
+		if c:IsA("Frame") and c.Name ~= "Objective" then
 			table.insert(toasts, c)
 		end
 	end
@@ -396,6 +396,47 @@ function UI.Notify(text, kind)
 			toast:Destroy()
 		end
 	end)
+end
+
+-- Текущая цель обучения — постоянная плашка над уведомлениями
+local objective
+function UI.SetTutorial(step)
+	if not toastHolder then
+		return
+	end
+	if objective and objective.Parent ~= toastHolder then
+		objective = nil -- интерфейс пересобран
+	end
+	local cfg = step and Config.Tutorial[step]
+	if not cfg then
+		if objective then
+			objective:Destroy()
+			objective = nil
+		end
+		return
+	end
+	if not objective then
+		objective = make("Frame", {
+			Name = "Objective",
+			Size = UDim2.new(1, 0, 0, 44),
+			BackgroundColor3 = Color3.fromRGB(40, 60, 30),
+			BackgroundTransparency = 0.1,
+			LayoutOrder = -1000000,
+			Parent = toastHolder,
+		}, { corner(10), stroke(COLORS.gold, 2) })
+		local t = label({
+			Name = "Text",
+			Size = UDim2.new(1, -16, 1, -4),
+			Position = UDim2.fromOffset(8, 2),
+			TextColor3 = COLORS.text,
+			TextScaled = true,
+			TextWrapped = true,
+			Font = Enum.Font.GothamBold,
+			Parent = objective,
+		})
+		make("UITextSizeConstraint", { MaxTextSize = 17, Parent = t })
+	end
+	objective:FindFirstChild("Text").Text = string.format("🎯 Цель %d/%d: %s · 🪙 %d", step, #Config.Tutorial, cfg.Text, cfg.Reward)
 end
 
 function UI.CoinPopup(amount)
@@ -932,6 +973,7 @@ end
 
 function UI.SetState(s)
 	state = s
+	UI.SetTutorial(s.Tutorial)
 	UI.SetCoins(s.Coins)
 	if shopFrame and shopFrame.Visible then
 		UI.RefreshShop()

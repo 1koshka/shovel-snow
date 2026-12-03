@@ -395,8 +395,10 @@ guideLabel.LightInfluence = 0
 guideLabel.Adornee = guideTarget
 guideLabel.Enabled = false
 guideLabel.Parent = player:WaitForChild("PlayerGui")
+local guideText
 do
 	local t = Instance.new("TextLabel")
+	guideText = t
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.fromScale(1, 1)
 	t.Font = Enum.Font.FredokaOne
@@ -423,21 +425,60 @@ local function nearestSellPoint(pos)
 	return best, bestDist
 end
 
+-- Куда вести по цели обучения: позиция и подпись (или nil)
+local function tutorialTarget(hrp)
+	local step = state and state.Tutorial and Config.Tutorial[state.Tutorial]
+	if not step then
+		return nil
+	end
+	local kind, arg = step.Target:match("^(%w+):?(%w*)$")
+	if kind == "Sell" then
+		local p = nearestSellPoint(hrp.Position)
+		return p and p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Сдай снег сюда ⬇"
+	elseif kind == "Shop" then
+		local p = CollectionService:GetTagged("ShopPoint")[1]
+		return p and p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Магазин ⬇"
+	elseif kind == "Gate" then
+		local folder = zonesFolder:FindFirstChild(arg)
+		local gate = folder and folder:FindFirstChild("Gate", true)
+		return gate and gate.Position + Vector3.new(0, gate.Size.Y / 2 + 0.5, 0), "Открой участок ⬇"
+	elseif kind == "Zone" then
+		local cfg = Config.GetZone(arg)
+		if not cfg then
+			return nil
+		end
+		local rel = hrp.Position - cfg.Center
+		if math.abs(rel.X) < cfg.Size.X / 2 and math.abs(rel.Z) < cfg.Size.Y / 2 then
+			return nil -- уже на участке
+		end
+		return cfg.Center + Vector3.new(0, 2, 0), "Копай снег тут ⬇"
+	end
+	return nil
+end
+
 local function updateGuide()
 	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	local load = player:GetAttribute("Load") or 0
 	local cap = player:GetAttribute("Capacity") or Config.BaseCapacity
 	local full = load >= cap - 0.05
-	local target, dist = nil, 0
-	if full and hrp then
-		target, dist = nearestSellPoint(hrp.Position)
+	local targetPos, text = nil, nil
+	if hrp then
+		if full then
+			local p = nearestSellPoint(hrp.Position)
+			if p then
+				targetPos, text = p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Сдай снег сюда ⬇"
+			end
+		else
+			targetPos, text = tutorialTarget(hrp)
+		end
 	end
-	if not target then
+	if not targetPos then
 		beam.Enabled = false
 		guideLabel.Enabled = false
 		return
 	end
+	local dist = (targetPos - hrp.Position).Magnitude
 	local att = hrp:FindFirstChild("SellGuideAttachment")
 	if not att then
 		att = Instance.new("Attachment")
@@ -446,7 +487,8 @@ local function updateGuide()
 		att.Parent = hrp
 	end
 	beam.Attachment0 = att
-	guideTarget.Position = target.Position + Vector3.new(0, target.Size.Y / 2 + 0.5, 0)
+	guideTarget.Position = targetPos
+	guideText.Text = text
 	guideLabel.Enabled = true
 	beam.Enabled = dist > 10 -- у самого контейнера луч не нужен, там есть кнопка
 end

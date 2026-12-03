@@ -15,6 +15,7 @@ local GoalsService = require(script.Parent.GoalsService)
 local TitleService = require(script.Parent.TitleService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local PetService = require(script.Parent.PetService)
+local TutorialService = require(script.Parent.TutorialService)
 
 local Main = {}
 local started = nil
@@ -62,6 +63,7 @@ function Main.Start()
 	}
 	GoalsService.Init(deps)
 	PetService.Init(deps)
+	TutorialService.Init(deps)
 	LeaderboardService.Init(deps)
 	ToolService.Init(deps)
 	ShopService.Init(deps)
@@ -83,6 +85,7 @@ function Main.Start()
 			Daily = data.Daily,
 			Settings = data.Settings,
 			Pets = data.Pets,
+			Tutorial = data.Tutorial,
 		}
 	end
 
@@ -152,6 +155,7 @@ function Main.Start()
 		ToolService.AddPlayer(player)
 		TitleService.AddPlayer(player)
 		PetService.Refresh(player)
+		TutorialService.AddPlayer(player)
 		DataService.Changed(player)
 		GoalsService.OnJoin(player)
 	end
@@ -163,6 +167,7 @@ function Main.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		ToolService.RemovePlayer(player)
+		TutorialService.RemovePlayer(player)
 		LeaderboardService.SubmitPlayer(player)
 		DataService.Release(player)
 	end)
