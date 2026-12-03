@@ -57,10 +57,16 @@ local ok, err = pcall(function()
 	check("до перерождения множитель был от ЖКХ", math.abs(multBefore - 3) < 1e-9, multBefore)
 
 	-- Достижение «Феникс» и награда
+	local phoenix
+	for _, a in ipairs(Config.Achievements) do
+		if a.Id == "Rebirth" then
+			phoenix = a
+		end
+	end
 	local coins = d.Coins
 	Goals.Apply(d, {}, 1800000000) -- тот же день: проверяются только достижения
 	check("достижение «Феникс»", d.Achievements.Rebirth == 1, d.Achievements.Rebirth)
-	check("награда за «Феникс»", d.Coins - coins == Config.Achievements[#Config.Achievements].Tiers[1][2],
+	check("награда за «Феникс»", d.Coins - coins == phoenix.Tiers[1][2],
 		d.Coins - coins)
 
 	-- Второе перерождение

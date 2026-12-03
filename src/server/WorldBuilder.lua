@@ -441,6 +441,82 @@ local function buildShop(parent, pos)
 	return m
 end
 
+-- Прилавок с яйцами питомцев. Перед смотрит по направлению yaw (-Z модели).
+local function buildPetShop(parent, pos, yaw)
+	local m = model("PetShop", parent)
+	local base = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
+	local function at(x, y, z)
+		return base * CFrame.new(x, y, z)
+	end
+	local counter = part({
+		Name = "Counter",
+		Size = Vector3.new(9, 3.2, 3),
+		CFrame = at(0, 1.6, 0),
+		Color = Color3.fromRGB(120, 160, 210),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = m,
+	})
+	part({
+		Name = "Top",
+		Size = Vector3.new(9.6, 0.3, 3.4),
+		CFrame = at(0, 3.35, 0),
+		Color = Color3.fromRGB(245, 248, 255),
+		Material = Enum.Material.Snow,
+		Parent = m,
+	})
+	for _, x in ipairs({ -4.2, 4.2 }) do
+		part({
+			Name = "Pillar",
+			Size = Vector3.new(0.5, 7.5, 0.5),
+			CFrame = at(x, 3.75, 1.2),
+			Color = Color3.fromRGB(235, 240, 250),
+			Material = Enum.Material.SmoothPlastic,
+			Parent = m,
+		})
+	end
+	part({
+		Name = "Roof",
+		Size = Vector3.new(10, 0.4, 4.6),
+		CFrame = at(0, 7.7, 0.2) * CFrame.Angles(math.rad(-12), 0, 0),
+		Color = Color3.fromRGB(150, 90, 200),
+		Material = Enum.Material.Fabric,
+		Parent = m,
+	})
+	local board = part({
+		Name = "Board",
+		Size = Vector3.new(7, 1.8, 0.3),
+		CFrame = at(0, 9.0, -1.4),
+		Color = Color3.fromRGB(60, 40, 80),
+		Material = Enum.Material.Wood,
+		Parent = m,
+	})
+	surfaceText(board, Enum.NormalId.Front, "ПИТОМЦЫ", Color3.fromRGB(255, 220, 255))
+	-- Яйца на прилавке (цвета яиц из Config.Eggs по порядку)
+	local eggLook = {
+		{ Color = Color3.fromRGB(245, 248, 255), Material = Enum.Material.SmoothPlastic },
+		{ Color = Color3.fromRGB(140, 210, 255), Material = Enum.Material.Ice },
+		{ Color = Color3.fromRGB(255, 200, 80), Material = Enum.Material.Neon },
+	}
+	for i, x in ipairs({ -2.8, 0, 2.8 }) do
+		local look = eggLook[i]
+		local egg = part({
+			Name = "Egg" .. i,
+			Size = Vector3.new(1.4, 1.9, 1.4),
+			CFrame = at(x, 4.45, 0),
+			Color = look.Color,
+			Material = look.Material,
+			CanCollide = false,
+			Parent = m,
+		})
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = egg
+	end
+	prompt(counter, "Питомцы", "Яйца питомцев")
+	CollectionService:AddTag(counter, "PetShopPoint")
+	return m
+end
+
 ---------------------------------------------------------------------------
 -- Участки
 ---------------------------------------------------------------------------
@@ -620,6 +696,7 @@ function WorldBuilder.Build()
 
 	-- Хаб
 	buildShop(map, Vector3.new(-20, 0, 6))
+	buildPetShop(map, Vector3.new(-24, 0, 44), math.rad(-90))
 	buildTruck(map, Vector3.new(20, 0, 6), math.rad(180))
 
 	for _, x in ipairs({ -230, -200, -170, -140, -110, -80, -50, -20, 20, 50, 80, 110, 140, 170, 200, 230 }) do

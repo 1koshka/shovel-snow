@@ -195,12 +195,33 @@ function UI.Build(onShopAction, onSetting)
 		UI.ToggleGoals()
 	end)
 
+	-- Кнопка питомцев (открывает магазин на вкладке «Питомцы»)
+	local petsBtn = make("TextButton", {
+		Name = "PetsButton",
+		Size = UDim2.fromOffset(190, 40),
+		Position = UDim2.fromOffset(12, 202),
+		BackgroundColor3 = Color3.fromRGB(150, 90, 200),
+		Text = "🐾 Питомцы",
+		TextColor3 = COLORS.text,
+		TextSize = 20,
+		Font = Enum.Font.FredokaOne,
+		Parent = gui,
+	}, { corner(12), stroke(Color3.fromRGB(60, 30, 90), 2) })
+	petsBtn.Activated:Connect(function()
+		Sounds.Play("Click")
+		if shopFrame and shopFrame.Visible and currentTab == "Pets" then
+			shopFrame.Visible = false
+		else
+			UI.OpenShop("Pets")
+		end
+	end)
+
 	-- Переключатели музыки и звуков
 	for i, key in ipairs({ "Music", "Sfx" }) do
 		local btn = make("TextButton", {
 			Name = key .. "Toggle",
 			Size = UDim2.fromOffset(92, 32),
-			Position = UDim2.fromOffset(12 + (i - 1) * 98, 202),
+			Position = UDim2.fromOffset(12 + (i - 1) * 98, 248),
 			BackgroundColor3 = COLORS.panel2,
 			BackgroundTransparency = 0.15,
 			Text = SETTING_TEXT[key].on,
@@ -225,7 +246,7 @@ function UI.Build(onShopAction, onSetting)
 	label({
 		Name = "Version",
 		Text = "v" .. tostring(game.PlaceVersion),
-		Position = UDim2.fromOffset(16, 240),
+		Position = UDim2.fromOffset(16, 286),
 		Size = UDim2.fromOffset(80, 16),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = COLORS.muted,
@@ -402,9 +423,9 @@ function UI.BuildShop()
 	})
 	tabButtons = {}
 	for i, t in ipairs({ { "Tools", "Инструменты" }, { "Upgrades", "Улучшения" }, { "Zones", "Участки" },
-		{ "Rebirth", "♻ Перерождение" } }) do
+		{ "Pets", "🐾 Питомцы" }, { "Rebirth", "♻ Перерождение" } }) do
 		local b = make("TextButton", {
-			Size = UDim2.new(1 / 4, -6, 1, 0),
+			Size = UDim2.new(1 / 5, -7, 1, 0),
 			BackgroundColor3 = COLORS.panel2,
 			Text = t[2],
 			TextColor3 = COLORS.text,
@@ -552,7 +573,56 @@ function UI.RefreshShop()
 					UI.RefreshShop()
 				end
 			end)
-		card(2, "Что останется", "Достижения, рекорды, серия дней, задания и титулы.", "—", false, function() end)
+		card(2, "Что останется", "Питомцы, достижения, рекорды, серия дней, задания и титулы.", "—", false,
+			function() end)
+	elseif currentTab == "Pets" then
+		local owned = state.Pets or {}
+		local best = Config.BestPets(owned)
+		local names, bonus = {}, 0
+		local inBest = {}
+		for _, id in ipairs(best) do
+			local p = Config.GetPet(id)
+			table.insert(names, p.Name)
+			bonus += p.Bonus
+			inBest[id] = (inBest[id] or 0) + 1
+		end
+		card(1, #best > 0 and ("🐾 Надеты: " .. table.concat(names, ", ")) or "🐾 Питомцев пока нет",
+			string.format("Лучшие %d питомца надеваются сами и ходят за тобой. Монеты +%d%%. Питомцы остаются после перерождения.",
+				Config.PetSlots, math.floor(bonus * 100 + 0.5)),
+			"—", false, function() end)
+		for i, egg in ipairs(Config.Eggs) do
+			local parts = {}
+			for _, c in ipairs(egg.Chances) do
+				local p = Config.GetPet(c[1])
+				local known = (owned[p.Id] or 0) > 0
+				table.insert(parts, string.format("%s %s %d%%", Config.Rarities[p.Rarity].Icon,
+					known and p.Name or "???", c[2]))
+			end
+			card(10 + i, "🥚 " .. egg.Name, table.concat(parts, " · "), "🪙 " .. formatNumber(egg.Price),
+				coins >= egg.Price, function()
+					doAction("HatchEgg", egg.Id)
+				end)
+		end
+		for i, p in ipairs(Config.Pets) do
+			local r = Config.Rarities[p.Rarity]
+			local n = owned[p.Id] or 0
+			if n > 0 then
+				card(100 + i, string.format("%s %s ×%d", r.Icon, p.Name, n),
+					string.format("+%d%% к монетам · %s", math.floor(p.Bonus * 100 + 0.5), r.Name),
+					inBest[p.Id] and "Надет ✓" or "Есть", false, function() end)
+			else
+				local from = {}
+				for _, egg in ipairs(Config.Eggs) do
+					for _, c in ipairs(egg.Chances) do
+						if c[1] == p.Id then
+							table.insert(from, (egg.Name:gsub(" яйцо", "")))
+						end
+					end
+				end
+				card(100 + i, r.Icon .. " ???", string.format("%s · выпадает из яиц: %s", r.Name,
+					table.concat(from, ", ")), "Нет", false, function() end)
+			end
+		end
 	else
 		for i, z in ipairs(Config.Zones) do
 			local owned = state.Zones[z.Id]
@@ -818,7 +888,11 @@ function UI.SetState(s)
 	end
 end
 
-function UI.OpenShop()
+function UI.OpenShop(tab)
+	if tab then
+		currentTab = tab
+		rebirthConfirm = false
+	end
 	if shopFrame then
 		if goalsFrame then
 			goalsFrame.Visible = false

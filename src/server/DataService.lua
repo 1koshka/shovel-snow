@@ -34,11 +34,12 @@ local function defaultData()
 		Tools = { Shovel = true },
 		Upgrades = { Capacity = 0, Boots = 0, Contract = 0 },
 		Zones = { Path = true },
-		Stats = { Sold = 0, Blown = 0, Cleared = 0, Earned = 0, BlizzardSnow = 0, BestStreak = 0, Rebirths = 0 },
+		Stats = { Sold = 0, Blown = 0, Cleared = 0, Earned = 0, BlizzardSnow = 0, BestStreak = 0, Rebirths = 0, Hatched = 0 },
 		Achievements = {},
 		Daily = { Day = 0, Streak = 0, Tasks = {}, AllDone = false },
 		Weekly = { Week = 0, Snow = 0 },
 		Settings = { Music = true, Sfx = true },
+		Pets = {}, -- [Id питомца] = сколько штук
 	}
 end
 

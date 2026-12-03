@@ -309,6 +309,8 @@ Config.Achievements = {
 		Tiers = { { 3, 200 }, { 7, 1000 }, { 30, 10000 } } },
 	{ Id = "Rebirth", Stat = "Rebirths", Name = "Феникс", Text = "Переродись %s раз",
 		Tiers = { { 1, 1000 }, { 3, 5000 }, { 10, 50000 } } },
+	{ Id = "Hatched", Stat = "Hatched", Name = "Коллекционер", Text = "Открой %s яиц",
+		Tiers = { { 1, 500 }, { 10, 5000 }, { 50, 50000 }, { 200, 400000 } } },
 }
 
 -- Перерождение: доступно, когда открыт последний участок. Сбрасывает
@@ -324,9 +326,10 @@ function Config.RebirthMult(rebirths)
 	return 1 + Config.RebirthBonus * (rebirths or 0)
 end
 
--- Итоговый множитель монет игрока (ЖКХ × перерождения)
+-- Итоговый множитель монет игрока (ЖКХ × перерождения × питомцы)
 function Config.CoinMult(data)
 	return Config.ValueMult(data.Upgrades.Contract) * Config.RebirthMult(data.Stats and data.Stats.Rebirths)
+		* Config.PetMult(data.Pets)
 end
 
 -- Множитель наград: «Снег дороже» самого дорогого открытого участка.
@@ -410,6 +413,218 @@ end
 function Config.ValueMult(contractLevel)
 	return 1 + Config.ContractPerLevel * (contractLevel or 0)
 end
+
+---------------------------------------------------------------------------
+-- Питомцы. Яйца покупаются за монеты. Питомцы не теряются при
+-- перерождении. Лучшие PetSlots питомцев сами надеваются, ходят за игроком
+-- и складывают свои бонусы к монетам.
+---------------------------------------------------------------------------
+Config.PetSlots = 3
+
+Config.Rarities = {
+	Common = { Name = "Обычный", Icon = "⚪", Color = Color3.fromRGB(220, 225, 235) },
+	Rare = { Name = "Редкий", Icon = "🔵", Color = Color3.fromRGB(110, 180, 255) },
+	Epic = { Name = "Эпический", Icon = "🟣", Color = Color3.fromRGB(190, 120, 255) },
+	Legendary = { Name = "Легендарный", Icon = "🟡", Color = Color3.fromRGB(255, 205, 70) },
+}
+
+Config.Pets = {
+	{ Id = "Snowman", Name = "Снеговичок", Rarity = "Common", Bonus = 0.03 },
+	{ Id = "Penguin", Name = "Пингвин", Rarity = "Common", Bonus = 0.05 },
+	{ Id = "Bunny", Name = "Снежный зайчик", Rarity = "Rare", Bonus = 0.08 },
+	{ Id = "Fox", Name = "Полярный лис", Rarity = "Rare", Bonus = 0.12 },
+	{ Id = "Owl", Name = "Полярная сова", Rarity = "Epic", Bonus = 0.18 },
+	{ Id = "Bear", Name = "Белый медвежонок", Rarity = "Epic", Bonus = 0.25 },
+	{ Id = "Reindeer", Name = "Северный олень", Rarity = "Legendary", Bonus = 0.5 },
+}
+
+-- Chances — веса (сумма 100 = проценты)
+Config.Eggs = {
+	{ Id = "SnowEgg", Name = "Снежное яйцо", Price = 3000,
+		Chances = { { "Snowman", 50 }, { "Penguin", 35 }, { "Bunny", 12 }, { "Fox", 3 } } },
+	{ Id = "IceEgg", Name = "Ледяное яйцо", Price = 120000,
+		Chances = { { "Penguin", 30 }, { "Bunny", 30 }, { "Fox", 25 }, { "Owl", 12 }, { "Bear", 3 } } },
+	{ Id = "NorthEgg", Name = "Северное яйцо", Price = 1500000,
+		Chances = { { "Fox", 35 }, { "Owl", 35 }, { "Bear", 24 }, { "Reindeer", 6 } } },
+}
+
+function Config.GetPet(id)
+	for _, p in ipairs(Config.Pets) do
+		if p.Id == id then
+			return p
+		end
+	end
+	return nil
+end
+
+function Config.GetEgg(id)
+	for _, e in ipairs(Config.Eggs) do
+		if e.Id == id then
+			return e
+		end
+	end
+	return nil
+end
+
+-- Какой питомец выпал: roll — число от 0 до 1
+function Config.RollEgg(egg, roll)
+	local total = 0
+	for _, c in ipairs(egg.Chances) do
+		total += c[2]
+	end
+	local x = roll * total
+	for _, c in ipairs(egg.Chances) do
+		x -= c[2]
+		if x < 0 then
+			return c[1]
+		end
+	end
+	return egg.Chances[#egg.Chances][1]
+end
+
+-- Лучшие питомцы из коллекции { [Id] = сколько }: список Id, до PetSlots штук
+function Config.BestPets(owned)
+	local list = {}
+	for _, p in ipairs(Config.Pets) do
+		for _ = 1, math.min((owned and owned[p.Id]) or 0, Config.PetSlots) do
+			table.insert(list, p)
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.Bonus > b.Bonus
+	end)
+	local best = {}
+	for i = 1, math.min(Config.PetSlots, #list) do
+		best[i] = list[i].Id
+	end
+	return best
+end
+
+function Config.PetMult(owned)
+	local m = 1
+	for _, id in ipairs(Config.BestPets(owned)) do
+		m += Config.GetPet(id).Bonus
+	end
+	return m
+end
+
+-- Модели питомцев из простых деталей. Начало координат — земля под
+-- питомцем, перед смотрит в -Z. Shape: Ball (Size — диаметр),
+-- Ellipsoid, Block, VCyl (вертикальный цилиндр: {диаметр, высота, диаметр}).
+-- Rot — градусы по X, Y, Z. Neon = светится.
+local WHITE = { 245, 248, 252 }
+local BLACK = { 25, 25, 30 }
+local ORANGE = { 255, 140, 40 }
+local PINK = { 255, 150, 180 }
+Config.PetModels = {
+	Snowman = {
+		{ Shape = "Ball", Size = { 1.4 }, Pos = { 0, 0.7, 0 }, Color = WHITE },
+		{ Shape = "Ball", Size = { 1.0 }, Pos = { 0, 1.7, 0 }, Color = WHITE },
+		{ Shape = "VCyl", Size = { 1.0, 0.2, 1.0 }, Pos = { 0, 1.28, 0 }, Color = { 220, 50, 50 } },
+		{ Shape = "Ball", Size = { 0.13 }, Pos = { -0.18, 1.82, -0.44 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.13 }, Pos = { 0.18, 1.82, -0.44 }, Color = BLACK },
+		{ Shape = "Ellipsoid", Size = { 0.14, 0.14, 0.5 }, Pos = { 0, 1.7, -0.62 }, Color = ORANGE },
+		{ Shape = "Ball", Size = { 0.12 }, Pos = { 0, 0.95, -0.66 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.12 }, Pos = { 0, 0.65, -0.7 }, Color = BLACK },
+		{ Shape = "VCyl", Size = { 1.0, 0.06, 1.0 }, Pos = { 0, 2.12, 0 }, Color = BLACK },
+		{ Shape = "VCyl", Size = { 0.65, 0.45, 0.65 }, Pos = { 0, 2.36, 0 }, Color = BLACK },
+	},
+	Penguin = {
+		{ Shape = "Ellipsoid", Size = { 1.1, 1.6, 1.0 }, Pos = { 0, 0.85, 0 }, Color = BLACK },
+		{ Shape = "Ellipsoid", Size = { 0.85, 1.2, 0.5 }, Pos = { 0, 0.75, -0.3 }, Color = WHITE },
+		{ Shape = "Ball", Size = { 0.24 }, Pos = { -0.2, 1.3, -0.38 }, Color = WHITE },
+		{ Shape = "Ball", Size = { 0.24 }, Pos = { 0.2, 1.3, -0.38 }, Color = WHITE },
+		{ Shape = "Ball", Size = { 0.11 }, Pos = { -0.2, 1.31, -0.49 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.11 }, Pos = { 0.2, 1.31, -0.49 }, Color = BLACK },
+		{ Shape = "Ellipsoid", Size = { 0.2, 0.12, 0.38 }, Pos = { 0, 1.14, -0.55 }, Color = ORANGE },
+		{ Shape = "Block", Size = { 0.3, 0.08, 0.42 }, Pos = { -0.25, 0.04, -0.2 }, Color = ORANGE },
+		{ Shape = "Block", Size = { 0.3, 0.08, 0.42 }, Pos = { 0.25, 0.04, -0.2 }, Color = ORANGE },
+		{ Shape = "Ellipsoid", Size = { 0.2, 0.85, 0.42 }, Pos = { -0.58, 0.85, 0 }, Rot = { 0, 0, -15 }, Color = BLACK },
+		{ Shape = "Ellipsoid", Size = { 0.2, 0.85, 0.42 }, Pos = { 0.58, 0.85, 0 }, Rot = { 0, 0, 15 }, Color = BLACK },
+	},
+	Bunny = {
+		{ Shape = "Ellipsoid", Size = { 1.0, 0.9, 1.2 }, Pos = { 0, 0.45, 0.1 }, Color = WHITE },
+		{ Shape = "Ball", Size = { 0.8 }, Pos = { 0, 1.0, -0.4 }, Color = WHITE },
+		{ Shape = "Ellipsoid", Size = { 0.2, 0.8, 0.12 }, Pos = { -0.16, 1.68, -0.32 }, Rot = { 0, 0, 10 }, Color = WHITE },
+		{ Shape = "Ellipsoid", Size = { 0.2, 0.8, 0.12 }, Pos = { 0.16, 1.68, -0.32 }, Rot = { 0, 0, -10 }, Color = WHITE },
+		{ Shape = "Ellipsoid", Size = { 0.1, 0.55, 0.05 }, Pos = { -0.16, 1.68, -0.39 }, Rot = { 0, 0, 10 }, Color = PINK },
+		{ Shape = "Ellipsoid", Size = { 0.1, 0.55, 0.05 }, Pos = { 0.16, 1.68, -0.39 }, Rot = { 0, 0, -10 }, Color = PINK },
+		{ Shape = "Ball", Size = { 0.12 }, Pos = { 0, 0.98, -0.8 }, Color = PINK },
+		{ Shape = "Ball", Size = { 0.1 }, Pos = { -0.18, 1.1, -0.74 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.1 }, Pos = { 0.18, 1.1, -0.74 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.36 }, Pos = { 0, 0.5, 0.72 }, Color = WHITE },
+	},
+	Fox = {
+		{ Shape = "Ellipsoid", Size = { 0.8, 0.8, 1.5 }, Pos = { 0, 0.75, 0.1 }, Color = WHITE },
+		{ Shape = "Block", Size = { 0.2, 0.5, 0.2 }, Pos = { -0.22, 0.25, -0.4 }, Color = WHITE },
+		{ Shape = "Block", Size = { 0.2, 0.5, 0.2 }, Pos = { 0.22, 0.25, -0.4 }, Color = WHITE },
+		{ Shape = "Block", Size = { 0.2, 0.5, 0.2 }, Pos = { -0.22, 0.25, 0.55 }, Color = WHITE },
+		{ Shape = "Block", Size = { 0.2, 0.5, 0.2 }, Pos = { 0.22, 0.25, 0.55 }, Color = WHITE },
+		{ Shape = "Ellipsoid", Size = { 0.8, 0.7, 0.75 }, Pos = { 0, 1.2, -0.75 }, Color = WHITE },
+		{ Shape = "Ellipsoid", Size = { 0.34, 0.3, 0.5 }, Pos = { 0, 1.08, -1.15 }, Color = WHITE },
+		{ Shape = "Ball", Size = { 0.13 }, Pos = { 0, 1.12, -1.4 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.1 }, Pos = { -0.18, 1.3, -1.08 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.1 }, Pos = { 0.18, 1.3, -1.08 }, Color = BLACK },
+		{ Shape = "Block", Size = { 0.3, 0.3, 0.12 }, Pos = { -0.24, 1.58, -0.7 }, Rot = { 0, 0, 45 }, Color = WHITE },
+		{ Shape = "Block", Size = { 0.3, 0.3, 0.12 }, Pos = { 0.24, 1.58, -0.7 }, Rot = { 0, 0, 45 }, Color = WHITE },
+		{ Shape = "Ellipsoid", Size = { 0.5, 0.5, 1.2 }, Pos = { 0, 1.0, 1.05 }, Rot = { -30, 0, 0 }, Color = WHITE },
+		{ Shape = "Ellipsoid", Size = { 0.36, 0.36, 0.45 }, Pos = { 0, 1.24, 1.47 }, Rot = { -30, 0, 0 }, Color = { 200, 215, 235 } },
+	},
+	Owl = {
+		{ Shape = "Ellipsoid", Size = { 1.1, 1.4, 1.0 }, Pos = { 0, 0.75, 0 }, Color = WHITE },
+		{ Shape = "Ball", Size = { 0.36 }, Pos = { -0.22, 1.12, -0.36 }, Color = { 255, 210, 60 } },
+		{ Shape = "Ball", Size = { 0.36 }, Pos = { 0.22, 1.12, -0.36 }, Color = { 255, 210, 60 } },
+		{ Shape = "Ball", Size = { 0.17 }, Pos = { -0.22, 1.12, -0.52 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.17 }, Pos = { 0.22, 1.12, -0.52 }, Color = BLACK },
+		{ Shape = "Ellipsoid", Size = { 0.13, 0.22, 0.16 }, Pos = { 0, 0.94, -0.5 }, Color = { 60, 60, 60 } },
+		{ Shape = "Block", Size = { 0.22, 0.22, 0.1 }, Pos = { -0.34, 1.42, -0.15 }, Rot = { 0, 0, 45 }, Color = WHITE },
+		{ Shape = "Block", Size = { 0.22, 0.22, 0.1 }, Pos = { 0.34, 1.42, -0.15 }, Rot = { 0, 0, 45 }, Color = WHITE },
+		{ Shape = "Ellipsoid", Size = { 0.22, 0.95, 0.7 }, Pos = { -0.55, 0.72, 0.05 }, Color = { 225, 230, 240 } },
+		{ Shape = "Ellipsoid", Size = { 0.22, 0.95, 0.7 }, Pos = { 0.55, 0.72, 0.05 }, Color = { 225, 230, 240 } },
+		{ Shape = "Ball", Size = { 0.09 }, Pos = { -0.66, 0.85, 0.1 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.09 }, Pos = { 0.66, 0.6, 0.0 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.09 }, Pos = { -0.2, 0.45, -0.44 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.09 }, Pos = { 0.15, 0.6, -0.47 }, Color = BLACK },
+		{ Shape = "Block", Size = { 0.3, 0.06, 0.25 }, Pos = { -0.2, 0.03, -0.25 }, Color = ORANGE },
+		{ Shape = "Block", Size = { 0.3, 0.06, 0.25 }, Pos = { 0.2, 0.03, -0.25 }, Color = ORANGE },
+	},
+	Bear = {
+		{ Shape = "Ellipsoid", Size = { 1.3, 1.1, 1.7 }, Pos = { 0, 0.85, 0.1 }, Color = { 240, 240, 230 } },
+		{ Shape = "VCyl", Size = { 0.45, 0.6, 0.45 }, Pos = { -0.38, 0.3, -0.45 }, Color = { 235, 235, 225 } },
+		{ Shape = "VCyl", Size = { 0.45, 0.6, 0.45 }, Pos = { 0.38, 0.3, -0.45 }, Color = { 235, 235, 225 } },
+		{ Shape = "VCyl", Size = { 0.45, 0.6, 0.45 }, Pos = { -0.38, 0.3, 0.6 }, Color = { 235, 235, 225 } },
+		{ Shape = "VCyl", Size = { 0.45, 0.6, 0.45 }, Pos = { 0.38, 0.3, 0.6 }, Color = { 235, 235, 225 } },
+		{ Shape = "Ball", Size = { 1.0 }, Pos = { 0, 1.45, -0.85 }, Color = { 240, 240, 230 } },
+		{ Shape = "Ellipsoid", Size = { 0.5, 0.4, 0.4 }, Pos = { 0, 1.32, -1.28 }, Color = { 245, 245, 238 } },
+		{ Shape = "Ball", Size = { 0.18 }, Pos = { 0, 1.42, -1.47 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.12 }, Pos = { -0.22, 1.6, -1.28 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.12 }, Pos = { 0.22, 1.6, -1.28 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.36 }, Pos = { -0.36, 1.9, -0.78 }, Color = { 240, 240, 230 } },
+		{ Shape = "Ball", Size = { 0.36 }, Pos = { 0.36, 1.9, -0.78 }, Color = { 240, 240, 230 } },
+	},
+	Reindeer = {
+		{ Shape = "Ellipsoid", Size = { 0.9, 0.9, 1.7 }, Pos = { 0, 1.3, 0.1 }, Color = { 140, 92, 55 } },
+		{ Shape = "Ellipsoid", Size = { 0.7, 0.5, 1.2 }, Pos = { 0, 1.08, 0.1 }, Color = { 225, 205, 175 } },
+		{ Shape = "Block", Size = { 0.18, 0.95, 0.18 }, Pos = { -0.24, 0.47, -0.5 }, Color = { 110, 72, 42 } },
+		{ Shape = "Block", Size = { 0.18, 0.95, 0.18 }, Pos = { 0.24, 0.47, -0.5 }, Color = { 110, 72, 42 } },
+		{ Shape = "Block", Size = { 0.18, 0.95, 0.18 }, Pos = { -0.24, 0.47, 0.65 }, Color = { 110, 72, 42 } },
+		{ Shape = "Block", Size = { 0.18, 0.95, 0.18 }, Pos = { 0.24, 0.47, 0.65 }, Color = { 110, 72, 42 } },
+		{ Shape = "Ellipsoid", Size = { 0.42, 0.9, 0.42 }, Pos = { 0, 1.85, -0.62 }, Rot = { -30, 0, 0 }, Color = { 140, 92, 55 } },
+		{ Shape = "Ellipsoid", Size = { 0.5, 0.5, 0.85 }, Pos = { 0, 2.25, -0.95 }, Color = { 140, 92, 55 } },
+		{ Shape = "Ball", Size = { 0.24 }, Pos = { 0, 2.2, -1.38 }, Color = { 255, 40, 40 }, Neon = true },
+		{ Shape = "Ball", Size = { 0.1 }, Pos = { -0.2, 2.36, -1.1 }, Color = BLACK },
+		{ Shape = "Ball", Size = { 0.1 }, Pos = { 0.2, 2.36, -1.1 }, Color = BLACK },
+		{ Shape = "Ellipsoid", Size = { 0.12, 0.28, 0.12 }, Pos = { -0.3, 2.45, -0.82 }, Rot = { 0, 0, 50 }, Color = { 140, 92, 55 } },
+		{ Shape = "Ellipsoid", Size = { 0.12, 0.28, 0.12 }, Pos = { 0.3, 2.45, -0.82 }, Rot = { 0, 0, -50 }, Color = { 140, 92, 55 } },
+		{ Shape = "Block", Size = { 0.08, 0.65, 0.08 }, Pos = { -0.22, 2.75, -0.88 }, Rot = { 0, 0, 25 }, Color = { 225, 205, 165 } },
+		{ Shape = "Block", Size = { 0.08, 0.65, 0.08 }, Pos = { 0.22, 2.75, -0.88 }, Rot = { 0, 0, -25 }, Color = { 225, 205, 165 } },
+		{ Shape = "Block", Size = { 0.08, 0.32, 0.08 }, Pos = { -0.42, 2.92, -0.88 }, Rot = { 0, 0, 70 }, Color = { 225, 205, 165 } },
+		{ Shape = "Block", Size = { 0.08, 0.32, 0.08 }, Pos = { 0.42, 2.92, -0.88 }, Rot = { 0, 0, -70 }, Color = { 225, 205, 165 } },
+		{ Shape = "Block", Size = { 0.08, 0.3, 0.08 }, Pos = { -0.26, 2.95, -1.0 }, Rot = { -40, 0, 10 }, Color = { 225, 205, 165 } },
+		{ Shape = "Block", Size = { 0.08, 0.3, 0.08 }, Pos = { 0.26, 2.95, -1.0 }, Rot = { -40, 0, -10 }, Color = { 225, 205, 165 } },
+		{ Shape = "Ball", Size = { 0.25 }, Pos = { 0, 1.5, 0.95 }, Color = WHITE },
+	},
+}
 
 ---------------------------------------------------------------------------
 -- Звуки и музыка. Только бесплатные библиотеки, которые Roblox разрешает

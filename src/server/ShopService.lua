@@ -11,6 +11,7 @@ local ShopService = {}
 local DataService
 local ToolService
 local GoalsService
+local PetService
 local Remotes
 
 local function buyTool(player, data, id)
@@ -99,6 +100,9 @@ local actions = {
 	BuyUpgrade = buyUpgrade,
 	UnlockZone = unlockZone,
 	Rebirth = rebirth,
+	HatchEgg = function(player, data, id)
+		return PetService.HatchFor(player, data, id)
+	end,
 }
 
 function ShopService.Handle(player, action, id)
@@ -114,6 +118,7 @@ function ShopService.Init(deps)
 	DataService = deps.DataService
 	ToolService = deps.ToolService
 	GoalsService = deps.GoalsService
+	PetService = deps.PetService
 	Remotes = deps.Remotes
 
 	Remotes.ShopAction.OnServerInvoke = function(player, action, id)
@@ -121,16 +126,19 @@ function ShopService.Init(deps)
 	end
 
 	-- Прилавок магазина открывает окно
-	local function hookShop(p)
+	local function hookShop(p, tab)
 		local pp = p:FindFirstChildOfClass("ProximityPrompt")
 		if pp then
 			pp.Triggered:Connect(function(player)
-				Remotes.OpenShop:FireClient(player)
+				Remotes.OpenShop:FireClient(player, tab)
 			end)
 		end
 	end
 	for _, p in ipairs(CollectionService:GetTagged("ShopPoint")) do
 		hookShop(p)
+	end
+	for _, p in ipairs(CollectionService:GetTagged("PetShopPoint")) do
+		hookShop(p, "Pets")
 	end
 
 	-- Ледяные ворота участков

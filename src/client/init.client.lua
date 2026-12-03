@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local UI = require(script:WaitForChild("UI"))
 local Effects = require(script:WaitForChild("Effects"))
 local Sounds = require(script:WaitForChild("Sounds"))
+local Pets = require(script:WaitForChild("Pets"))
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -230,6 +231,11 @@ end)
 ---------------------------------------------------------------------------
 UI.Build(function(action, id)
 	local ok, msg = Remotes.ShopAction:InvokeServer(action, id)
+	if ok and action == "HatchEgg" then
+		Sounds.Play("Reward")
+		UI.Notify(msg, "big")
+		return
+	end
 	Sounds.Play(ok and "Buy" or "Deny")
 	UI.Notify(msg or "Ошибка", ok and "good" or "warn")
 end, function(key, on)
@@ -284,8 +290,8 @@ Remotes.Notify.OnClientEvent:Connect(function(text, kind)
 	end
 	UI.Notify(text, kind)
 end)
-Remotes.OpenShop.OnClientEvent:Connect(function()
-	UI.OpenShop()
+Remotes.OpenShop.OnClientEvent:Connect(function(tab)
+	UI.OpenShop(tab)
 end)
 
 -- Монеты от снегоуборщика приходят часто — собираем их в одну всплывашку
@@ -324,6 +330,7 @@ end)
 ---------------------------------------------------------------------------
 Effects.StartSnowfall()
 Sounds.Start()
+Pets.Start()
 workspace:GetAttributeChangedSignal("Blizzard"):Connect(function()
 	local on = workspace:GetAttribute("Blizzard") == true
 	Effects.SetBlizzard(on)

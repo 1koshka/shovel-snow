@@ -62,6 +62,21 @@ test("мир построен", function()
 	check("точки сдачи (контейнеры + грузовик)",
 		#CollectionService:GetTagged("SellPoint") == #Config.Zones + 1, #CollectionService:GetTagged("SellPoint"))
 	check("прилавок магазина", #CollectionService:GetTagged("ShopPoint") == 1)
+	check("прилавок питомцев", #CollectionService:GetTagged("PetShopPoint") == 1)
+	local petShop = workspace:FindFirstChild("PetShop", true)
+	if petShop then
+		local cf, size = petShop:GetBoundingBox()
+		local params = OverlapParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { petShop }
+		local hits = {}
+		for _, part in ipairs(workspace:GetPartBoundsInBox(cf, size + Vector3.new(2, 0, 2), params)) do
+			if part.Name ~= "Ground" and part.Name ~= "Road" then
+				table.insert(hits, part:GetFullName())
+			end
+		end
+		check("прилавок питомцев стоит свободно", #hits == 0, table.concat(hits, ", "))
+	end
 	local gates = 0
 	for _, d in ipairs(zones:GetDescendants()) do
 		if d:IsA("ProximityPrompt") and d.Name == "UnlockPrompt" then
