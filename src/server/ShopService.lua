@@ -113,7 +113,7 @@ function ShopService.Handle(player, action, id)
 		return false, "Ошибка"
 	end
 	local before = data.Coins
-	local ok, msg = fn(player, data, id)
+	local ok, msg, a, b = fn(player, data, id)
 	if ok then
 		if action == "Rebirth" then
 			Analytics.Custom(player, "Rebirth", data.Stats.Rebirths)
@@ -128,7 +128,7 @@ function ShopService.Handle(player, action, id)
 			end
 		end
 	end
-	return ok, msg
+	return ok, msg, a, b
 end
 
 function ShopService.Init(deps)

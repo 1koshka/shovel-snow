@@ -104,6 +104,76 @@ function Effects.Puff(pos)
 	end
 end
 
+-- Снег «высасывается» из рюкзака в точку сдачи: поток комочков с ускорением.
+-- fromFn() — откуда вылетают (рюкзак может двигаться), amount — сколько сдано.
+function Effects.Suck(fromFn, to, amount, onDone)
+	local start = fromFn()
+	if not start or not (nearCamera(start) or nearCamera(to)) then
+		if onDone then
+			onDone()
+		end
+		return
+	end
+	local count = math.clamp(math.floor((amount or 10) / 6) + 5, 5, 22)
+	local spread = 0.9 -- секунд на весь поток
+	local arrived = 0
+	for i = 1, count do
+		task.delay((i - 1) / count * spread, function()
+			local from = fromFn() or start
+			if flying >= MAX_FLYING then
+				arrived += 1
+				return
+			end
+			flying += 1
+			local ball = snowBall(math.random() * 0.35 + 0.35, from)
+			local side = Vector3.new(math.random() * 2 - 1, math.random() * 1.5, math.random() * 2 - 1)
+			local dur = 0.45 + math.random() * 0.15
+			local t0 = os.clock()
+			local conn
+			conn = RunService.RenderStepped:Connect(function()
+				local t = math.clamp((os.clock() - t0) / dur, 0, 1)
+				local e = t * t -- ускоряется, как будто засасывает
+				local p = from:Lerp(to, e) + side * math.sin(t * math.pi) * 1.2
+				ball.CFrame = CFrame.new(p)
+				ball.Size = Vector3.new(1, 1, 1) * math.max(0.15, (1 - e * 0.7) * 0.6)
+				if t >= 1 then
+					conn:Disconnect()
+					ball:Destroy()
+					flying -= 1
+					arrived += 1
+					if arrived == count and onDone then
+						onDone()
+					end
+				end
+			end)
+		end)
+	end
+end
+
+-- Снеговик-приёмщик «глотает»: голова и шляпа подпрыгивают
+function Effects.Gulp(pos)
+	local CollectionService = game:GetService("CollectionService")
+	for _, m in ipairs(CollectionService:GetTagged("SnowmanSeller")) do
+		if m:IsA("Model") and m.PrimaryPart and (m.PrimaryPart.Position - pos).Magnitude < 25
+			and not m:GetAttribute("Gulping") then
+			m:SetAttribute("Gulping", true)
+			local base = m.PrimaryPart.Position.Y
+			for _, part in ipairs(m:GetDescendants()) do
+				if part:IsA("BasePart") and part.Position.Y - base > 7.5 then
+					local cf = part.CFrame
+					local tw = TweenService:Create(part, TweenInfo.new(0.14, Enum.EasingStyle.Quad,
+						Enum.EasingDirection.Out, 0, true), { CFrame = cf + Vector3.new(0, 0.6, 0) })
+					tw:Play()
+				end
+			end
+			Effects.Puff(pos)
+			task.delay(0.35, function()
+				m:SetAttribute("Gulping", nil)
+			end)
+		end
+	end
+end
+
 -- Салют из снежинок над очищенным участком
 function Effects.Cleared(center, size)
 	local colors = {

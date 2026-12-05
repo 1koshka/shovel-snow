@@ -28,6 +28,24 @@ if okS then
 		table.insert(type(Sounds[fn]) == "function" and results.passed or results.failed, "Sounds." .. fn)
 	end
 end
+local okH, Hatch = pcall(require, client:FindFirstChild("Hatch"))
+if okH then
+	for _, fn in ipairs({ "Play", "Close", "IsPlaying" }) do
+		table.insert(type(Hatch[fn]) == "function" and results.passed or results.failed, "Hatch." .. fn)
+	end
+end
+local okB, Backpacks = pcall(require, client:FindFirstChild("Backpacks"))
+if okB then
+	for _, fn in ipairs({ "Start", "MouthOf", "ScaleFor" }) do
+		table.insert(type(Backpacks[fn]) == "function" and results.passed or results.failed, "Backpacks." .. fn)
+	end
+end
+local okE, Effects = pcall(require, client:FindFirstChild("Effects"))
+if okE then
+	for _, fn in ipairs({ "Suck", "Gulp" }) do
+		table.insert(type(Effects[fn]) == "function" and results.passed or results.failed, "Effects." .. fn)
+	end
+end
 local okSo, Social = pcall(require, client:FindFirstChild("Social"))
 if okSo then
 	for _, fn in ipairs({ "Invite", "StartFavoriteTimer" }) do

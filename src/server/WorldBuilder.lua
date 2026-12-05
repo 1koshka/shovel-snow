@@ -386,6 +386,93 @@ local function buildDumpster(parent, pos)
 	return m
 end
 
+-- Большой снеговик-приёмщик: подходишь — он втягивает снег из рюкзака.
+-- yaw поворачивает лицо (по умолчанию лицо смотрит в -Z).
+local function buildSnowman(parent, pos, yaw)
+	local m = model("SellSnowman", parent)
+	local base = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0)
+	local snow = Color3.fromRGB(245, 248, 255)
+	local function at(x, y, z)
+		return base * CFrame.new(x, y, z)
+	end
+	local function ball(name, d, y, props)
+		local p = part({
+			Name = name,
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(d, d, d),
+			CFrame = at(0, y, 0),
+			Color = snow,
+			Material = Enum.Material.Snow,
+			Parent = m,
+		})
+		for k, v in pairs(props or {}) do
+			p[k] = v
+		end
+		return p
+	end
+	local bottom = ball("Bottom", 9, 4.2)
+	ball("Middle", 7, 10)
+	ball("Head", 5.2, 14.8)
+	-- угольки-пуговицы
+	for _, y in ipairs({ 8.6, 10.2, 11.8 }) do
+		local r = 3.5
+		local dz = -math.sqrt(math.max(r * r - (y - 10) ^ 2, 0)) + 0.1
+		part({ Name = "Button", Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7),
+			CFrame = at(0, y, dz), Color = Color3.fromRGB(30, 30, 35), Parent = m })
+	end
+	-- глаза
+	for _, x in ipairs({ -0.9, 0.9 }) do
+		part({ Name = "Eye", Shape = Enum.PartType.Ball, Size = Vector3.new(0.75, 0.75, 0.75),
+			CFrame = at(x, 15.8, -2.25), Color = Color3.fromRGB(25, 25, 30), Parent = m })
+	end
+	-- нос-морковка
+	part({ Name = "Nose", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2.2, 0.7, 0.7),
+		CFrame = at(0, 15, -3.2) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(240, 130, 40),
+		Material = Enum.Material.SmoothPlastic, Parent = m })
+	part({ Name = "NoseTip", Shape = Enum.PartType.Ball, Size = Vector3.new(0.5, 0.5, 0.5),
+		CFrame = at(0, 15, -4.3), Color = Color3.fromRGB(240, 130, 40), Parent = m })
+	-- широко открытый рот: сюда летит снег
+	local mouth = part({ Name = "MouthHole", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.8, 1.8),
+		CFrame = at(0, 13.75, -2.45) * CFrame.Angles(0, math.rad(90), 0),
+		Color = Color3.fromRGB(40, 20, 30), Material = Enum.Material.SmoothPlastic, Parent = m })
+	-- цилиндр
+	part({ Name = "HatBrim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 5.4, 5.4),
+		CFrame = at(0, 17.1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(30, 30, 40), Parent = m })
+	part({ Name = "Hat", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.2, 3.6, 3.6),
+		CFrame = at(0, 18.9, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(30, 30, 40), Parent = m })
+	part({ Name = "HatBand", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 3.7, 3.7),
+		CFrame = at(0, 17.7, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(210, 50, 60), Parent = m })
+	-- шарф
+	part({ Name = "Scarf", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 5.6, 5.6),
+		CFrame = at(0, 12.6, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(210, 50, 60),
+		Material = Enum.Material.Fabric, Parent = m })
+	part({ Name = "ScarfEnd", Size = Vector3.new(1.2, 3, 0.4), CFrame = at(1.4, 11, -2.9) * CFrame.Angles(0, 0, math.rad(-8)),
+		Color = Color3.fromRGB(210, 50, 60), Material = Enum.Material.Fabric, Parent = m })
+	-- руки-веточки
+	for _, sx in ipairs({ -1, 1 }) do
+		part({ Name = "Arm", Shape = Enum.PartType.Cylinder, Size = Vector3.new(5, 0.4, 0.4),
+			CFrame = at(sx * 5.6, 11.5, 0) * CFrame.Angles(0, 0, math.rad(sx * 25)), Color = Color3.fromRGB(110, 70, 40),
+			Material = Enum.Material.Wood, Parent = m })
+	end
+	-- табличка
+	local sign = part({ Name = "Sign", Size = Vector3.new(6, 1.6, 0.3), CFrame = at(0, 1.6, -5.2) * CFrame.Angles(math.rad(-10), 0, 0),
+		Color = Color3.fromRGB(150, 100, 65), Material = Enum.Material.Wood, Parent = m })
+	surfaceText(sign, Enum.NormalId.Front, "СНЕГ СЮДА", Color3.new(1, 1, 1))
+	part({ Name = "SignPost", Size = Vector3.new(0.4, 1.2, 0.4), CFrame = at(0, 0.6, -5.1),
+		Color = Color3.fromRGB(110, 70, 40), Material = Enum.Material.Wood, Parent = m })
+	-- точка, куда летит снег (Attachment у рта)
+	local att = Instance.new("Attachment")
+	att.Name = "Mouth"
+	att.Parent = bottom -- WorldPosition задаём уже после Parent
+	att.WorldPosition = mouth.Position
+	local pp = prompt(bottom, "Сдать снег", "Снеговик-приёмщик")
+	pp.MaxActivationDistance = 14
+	CollectionService:AddTag(bottom, "SellPoint")
+	CollectionService:AddTag(m, "SnowmanSeller")
+	m.PrimaryPart = bottom
+	return m
+end
+
 local function buildShop(parent, pos)
 	local m = model("Shop", parent)
 	local wood = Color3.fromRGB(150, 100, 65)
@@ -492,19 +579,14 @@ local function buildPetShop(parent, pos, yaw)
 	})
 	surfaceText(board, Enum.NormalId.Front, "ПИТОМЦЫ", Color3.fromRGB(255, 220, 255))
 	-- Яйца на прилавке (цвета яиц из Config.Eggs по порядку)
-	local eggLook = {
-		{ Color = Color3.fromRGB(150, 200, 255), Material = Enum.Material.SmoothPlastic },
-		{ Color = Color3.fromRGB(60, 220, 230), Material = Enum.Material.Glass },
-		{ Color = Color3.fromRGB(255, 200, 80), Material = Enum.Material.Neon },
-	}
 	for i, x in ipairs({ -2.8, 0, 2.8 }) do
-		local look = eggLook[i]
+		local look = Config.Eggs[i]
 		local egg = part({
 			Name = "Egg" .. i,
 			Size = Vector3.new(1.4, 1.9, 1.4),
 			CFrame = at(x, 4.45, 0),
-			Color = look.Color,
-			Material = look.Material,
+			Color = Color3.fromRGB(look.Color[1], look.Color[2], look.Color[3]),
+			Material = Enum.Material[look.Material],
 			CanCollide = false,
 			Parent = m,
 		})
@@ -698,6 +780,7 @@ function WorldBuilder.Build()
 	buildShop(map, Vector3.new(-20, 0, 6))
 	buildPetShop(map, Vector3.new(-24, 0, 38), math.rad(-90))
 	buildTruck(map, Vector3.new(20, 0, 6), math.rad(180))
+	buildSnowman(map, Vector3.new(26, 0, 40), math.rad(90))
 
 	for _, x in ipairs({ -230, -200, -170, -140, -110, -80, -50, -20, 20, 50, 80, 110, 140, 170, 200, 230 }) do
 		buildLamp(map, Vector3.new(x, 0, -20))

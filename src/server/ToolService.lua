@@ -214,7 +214,7 @@ local function notify(player, text, kind)
 	Remotes.Notify:FireClient(player, text, kind)
 end
 
-function ToolService.Sell(player)
+function ToolService.Sell(player, point)
 	local s = state[player]
 	local data = DataService.Get(player)
 	if not s or not data then
@@ -232,6 +232,12 @@ function ToolService.Sell(player)
 	DataService.Changed(player)
 	refreshLoad(player)
 	Analytics.Earn(player, coins, data.Coins, "Gameplay", "Sell")
+	-- снег вылетает из рюкзака в точку сдачи (видят все)
+	if point then
+		local mouth = point:FindFirstChild("Mouth")
+		local target = mouth and mouth.WorldPosition or point.Position + Vector3.new(0, point.Size.Y / 2, 0)
+		Remotes.Fx:FireAllClients("sold", player, target, sold)
+	end
 	Remotes.Fx:FireClient(player, "sfx", "Sell")
 	Remotes.Fx:FireClient(player, "coins", coins)
 	notify(player, string.format("Снег сдан: +%d монет", coins), "good")
@@ -421,7 +427,7 @@ function ToolService.Init(deps)
 		local pp = p:FindFirstChildOfClass("ProximityPrompt")
 		if pp then
 			pp.Triggered:Connect(function(player)
-				ToolService.Sell(player)
+				ToolService.Sell(player, p)
 			end)
 		end
 	end

@@ -49,13 +49,18 @@ function PetService.Refresh(player)
 end
 
 function PetService.HatchFor(player, data, eggId)
-	local ok, msg = PetService.Hatch(data, eggId)
+	local ok, msg, id = PetService.Hatch(data, eggId)
 	if ok then
 		PetService.Refresh(player)
 		DataService.Changed(player)
-		GoalsService.Record(player, {}) -- достижение «Коллекционер»
+		-- достижение «Коллекционер» — чуть позже, чтобы не перебить анимацию яйца
+		task.delay(3.5, function()
+			if player.Parent then
+				GoalsService.Record(player, {})
+			end
+		end)
 	end
-	return ok, msg
+	return ok, msg, id, ok and data.Pets[id] == 1
 end
 
 function PetService.Init(deps)

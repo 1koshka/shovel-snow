@@ -59,8 +59,22 @@ test("мир построен", function()
 		end
 	end
 	check("клетки снега", cells == expectedCells, cells .. " из " .. expectedCells)
-	check("точки сдачи (контейнеры + грузовик)",
-		#CollectionService:GetTagged("SellPoint") == #Config.Zones + 1, #CollectionService:GetTagged("SellPoint"))
+	check("точки сдачи (контейнеры + грузовик + снеговик)",
+		#CollectionService:GetTagged("SellPoint") == #Config.Zones + 2, #CollectionService:GetTagged("SellPoint"))
+	local snowman = workspace:FindFirstChild("SellSnowman", true)
+	check("снеговик-приёмщик стоит", snowman ~= nil and CollectionService:HasTag(snowman, "SnowmanSeller"))
+	if snowman then
+		local mouth = snowman.PrimaryPart and snowman.PrimaryPart:FindFirstChild("Mouth")
+		local hole = snowman:FindFirstChild("MouthHole")
+		check("у снеговика есть рот, куда летит снег", mouth ~= nil and hole ~= nil
+			and (mouth.WorldPosition - hole.Position).Magnitude < 0.5,
+			mouth and hole and (mouth.WorldPosition - hole.Position).Magnitude)
+		local sp = snowman.PrimaryPart
+		local face = sp and (hole.Position - sp.Position)
+		check("снеговик смотрит на дорогу (лицом к x = 0)", face ~= nil and face.X < -1, face)
+		local pp = sp and sp:FindFirstChildOfClass("ProximityPrompt")
+		check("у снеговика кнопка «Сдать снег»", pp ~= nil and pp.ActionText == "Сдать снег")
+	end
 	check("прилавок магазина", #CollectionService:GetTagged("ShopPoint") == 1)
 	check("прилавок питомцев", #CollectionService:GetTagged("PetShopPoint") == 1)
 	for i, step in ipairs(Config.Tutorial) do
@@ -70,7 +84,8 @@ test("мир построен", function()
 			check("цель обучения " .. i .. ": ворота найдены", folder ~= nil and folder:FindFirstChild("Gate", true) ~= nil)
 		end
 	end
-	local petShop = workspace:FindFirstChild("PetShop", true)
+	for _, stallName in ipairs({ "PetShop", "SellSnowman" }) do
+	local petShop = workspace:FindFirstChild(stallName, true)
 	if petShop then
 		local cf, size = petShop:GetBoundingBox()
 		local params = OverlapParams.new()
@@ -82,7 +97,8 @@ test("мир построен", function()
 				table.insert(hits, part:GetFullName())
 			end
 		end
-		check("прилавок питомцев стоит свободно", #hits == 0, table.concat(hits, ", "))
+		check(stallName .. " стоит свободно", #hits == 0, table.concat(hits, ", "))
+	end
 	end
 	local gates = 0
 	for _, d in ipairs(zones:GetDescendants()) do

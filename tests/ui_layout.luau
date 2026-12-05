@@ -21,6 +21,7 @@ local DataService = require(server:WaitForChild("DataService"))
 local Goals = require(server:WaitForChild("GoalsService"))
 local client = StarterPlayer:WaitForChild("StarterPlayerScripts"):WaitForChild("Client")
 local UI = require(client:WaitForChild("UI"))
+local Hatch = require(client:WaitForChild("Hatch"))
 
 -- Экраны в точках, уже без верхней полосы Roblox (36)
 local SCREENS = {
@@ -100,7 +101,7 @@ local function checkTexts(where, root, frame)
 		if o:IsA("GuiObject") and shown(o, root) and not inScroll(o, root) and o.AbsoluteSize.X > 0 then
 			local p0, p1 = rectOf(o)
 			if p0.X < r0.X - 1 or p0.Y < r0.Y - 1 or p1.X > r1.X + 1 or p1.Y > r1.Y + 1 then
-				table.insert(outside, o:GetFullName():gsub("^.-LayoutTest%.", ""))
+				table.insert(outside, (o:GetFullName():gsub("^.-LayoutTest%.", "")))
 			end
 		end
 	end
@@ -236,6 +237,26 @@ local ok, err = pcall(function()
 				checkClick(name .. ", задания/" .. b.Name .. " «" .. b.Text .. "»", b)
 			end
 		end
+
+		-- Анимация открытия яйца
+		Hatch.SHOW_TIME = 30
+		Hatch.Play(root, "SnowEgg", "Reindeer", true)
+		task.wait(3.3) -- конфетти успело разлететься и исчезнуть
+		local hatch = root:FindFirstChild("Hatch")
+		check(name .. ": яйцо открылось, видно питомца", hatch ~= nil and hatch:FindFirstChild("PetName") ~= nil
+			and hatch:FindFirstChild("View") and #hatch.View:GetChildren() >= 2)
+		if hatch then
+			checkTexts(name .. ", открытие яйца", root, hatch)
+			local pn = hatch:FindFirstChild("PetName")
+			if pn then
+				table.insert(results.logs, string.format("%s: имя питомца шрифт %d", name, pn.TextBounds.Y))
+				check(name .. ": имя питомца крупное (≥ 16)", pn.TextBounds.Y >= 16, pn.TextBounds.Y)
+			end
+			checkClick(name .. ", открытие яйца: нажатие закрывает", hatch)
+		end
+		Hatch.Close()
+		task.wait(0.4)
+		check(name .. ": окно яйца закрылось", root:FindFirstChild("Hatch") == nil)
 
 		root:Destroy()
 	end

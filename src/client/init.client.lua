@@ -12,6 +12,8 @@ local Effects = require(script:WaitForChild("Effects"))
 local Sounds = require(script:WaitForChild("Sounds"))
 local Pets = require(script:WaitForChild("Pets"))
 local Social = require(script:WaitForChild("Social"))
+local Hatch = require(script:WaitForChild("Hatch"))
+local Backpacks = require(script:WaitForChild("Backpacks"))
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -231,10 +233,16 @@ end)
 -- Интерфейс и состояние
 ---------------------------------------------------------------------------
 UI.Build(function(action, id)
-	local ok, msg = Remotes.ShopAction:InvokeServer(action, id)
+	local ok, msg, petId, isNew = Remotes.ShopAction:InvokeServer(action, id)
 	if ok and action == "HatchEgg" then
-		Sounds.Play("Reward")
-		UI.Notify(msg, "big")
+		local shopWasOpen = UI.CloseShop()
+		Hatch.Play(UI.Root(), id, petId, isNew, function()
+			Sounds.Play("Reward")
+			UI.Notify(msg, "big")
+			if shopWasOpen then
+				UI.OpenShop("Pets") -- удобно открыть следующее яйцо
+			end
+		end)
 		return
 	end
 	Sounds.Play(ok and "Buy" or "Deny")
@@ -320,6 +328,17 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, a, b, c)
 	elseif kind == "cleared" then
 		Effects.Cleared(a, b)
 		Sounds.PlayAt("Cleared", a)
+	elseif kind == "sold" then
+		-- a — игрок, b — куда летит снег, c — сколько сдано
+		local who = a
+		Effects.Suck(function()
+			return Backpacks.MouthOf(who)
+		end, b, c, function()
+			Effects.Gulp(b)
+			if who ~= player then
+				Sounds.PlayAt("Land", b)
+			end
+		end)
 	elseif kind == "sfx" then
 		Sounds.Play(a)
 	elseif kind == "coins" then
@@ -344,6 +363,7 @@ end)
 Effects.StartSnowfall()
 Sounds.Start()
 Pets.Start()
+Backpacks.Start()
 workspace:GetAttributeChangedSignal("Blizzard"):Connect(function()
 	local on = workspace:GetAttribute("Blizzard") == true
 	Effects.SetBlizzard(on)

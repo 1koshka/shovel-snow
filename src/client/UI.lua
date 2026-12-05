@@ -429,6 +429,11 @@ end
 
 -- Текущая цель обучения — постоянная плашка над уведомлениями
 local objective
+-- Корневая рамка интерфейса (для анимаций поверх всего)
+function UI.Root()
+	return gui
+end
+
 function UI.SetTutorial(step)
 	if not toastHolder then
 		return
@@ -1029,6 +1034,15 @@ function UI.OpenShop(tab)
 		shopFrame.Visible = true
 		UI.RefreshShop()
 	end
+end
+
+-- Закрыть магазин; возвращает true, если он был открыт
+function UI.CloseShop()
+	local was = shopFrame ~= nil and shopFrame.Visible
+	if shopFrame then
+		shopFrame.Visible = false
+	end
+	return was
 end
 
 function UI.ToggleShop()

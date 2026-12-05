@@ -468,11 +468,12 @@ Config.Pets = {
 
 -- Chances — веса (сумма 100 = проценты)
 Config.Eggs = {
-	{ Id = "SnowEgg", Name = "Снежное яйцо", Price = 3000,
+	-- Color/Material — как яйцо выглядит на прилавке и в анимации открытия
+	{ Id = "SnowEgg", Name = "Снежное яйцо", Price = 3000, Color = { 150, 200, 255 }, Material = "SmoothPlastic",
 		Chances = { { "Snowman", 50 }, { "Penguin", 35 }, { "Bunny", 12 }, { "Fox", 3 } } },
-	{ Id = "IceEgg", Name = "Ледяное яйцо", Price = 120000,
+	{ Id = "IceEgg", Name = "Ледяное яйцо", Price = 120000, Color = { 60, 220, 230 }, Material = "Glass",
 		Chances = { { "Penguin", 30 }, { "Bunny", 30 }, { "Fox", 25 }, { "Owl", 12 }, { "Bear", 3 } } },
-	{ Id = "NorthEgg", Name = "Северное яйцо", Price = 1500000,
+	{ Id = "NorthEgg", Name = "Северное яйцо", Price = 1500000, Color = { 255, 200, 80 }, Material = "Neon",
 		Chances = { { "Fox", 35 }, { "Owl", 35 }, { "Bear", 24 }, { "Reindeer", 6 } } },
 }
 
