@@ -155,7 +155,7 @@ Config.Tools = {
 	{
 		Id = "Shovel",
 		Name = "Старая лопата",
-		Desc = "Надёжная, хоть и скрипит.",
+		Desc = "Скрипит, но держится. Дедушкина",
 		Price = 0,
 		Kind = "Scoop",
 		Reach = 3.5,   -- как далеко перед игроком центр захвата
@@ -166,7 +166,7 @@ Config.Tools = {
 	{
 		Id = "WideShovel",
 		Name = "Широкая лопата",
-		Desc = "Захватывает в два раза больше снега.",
+		Desc = "Берёт вдвое больше снега за раз",
 		Price = 350,
 		Kind = "Scoop",
 		Reach = 4,
@@ -177,7 +177,7 @@ Config.Tools = {
 	{
 		Id = "Blower",
 		Name = "Снегоуборщик",
-		Desc = "Выдувает снег вперёд. Целься за забор!",
+		Desc = "Дует снегом вперёд. Целься за забор",
 		Price = 1500,
 		Kind = "Blow",
 		Reach = 6,     -- длина зоны всасывания перед игроком
@@ -189,7 +189,7 @@ Config.Tools = {
 	{
 		Id = "TurboBlower",
 		Name = "Турбо-снегоуборщик",
-		Desc = "Ревёт как самолёт. Кидает снег очень далеко.",
+		Desc = "Ревёт как самолёт и бьёт далеко",
 		Price = 7500,
 		Kind = "Blow",
 		Reach = 9,
@@ -201,7 +201,7 @@ Config.Tools = {
 	{
 		Id = "Cannon",
 		Name = "Снежная пушка",
-		Desc = "Стреляет снегом очень далеко — для больших участков.",
+		Desc = "Для больших площадей. Стреляет через полкарты",
 		Price = 60000,
 		Kind = "Blow",
 		Reach = 12,
@@ -213,7 +213,7 @@ Config.Tools = {
 	{
 		Id = "Rotor",
 		Name = "Роторный снегомёт",
-		Desc = "Как у настоящих снегоуборочных машин.",
+		Desc = "Как на настоящих снегоуборочных машинах",
 		Price = 600000,
 		Kind = "Blow",
 		Reach = 14,
@@ -230,8 +230,8 @@ Config.Tools = {
 Config.Upgrades = {
 	{
 		Id = "Capacity",
-		Name = "Большое ведро",
-		Desc = "+15 к вместимости ведра",
+		Name = "Большой рюкзак",
+		Desc = "Влезает на 15 снега больше",
 		MaxLevel = 10,
 		Cost = function(level)
 			return math.floor(60 * 1.6 ^ level)
@@ -240,7 +240,7 @@ Config.Upgrades = {
 	{
 		Id = "Boots",
 		Name = "Зимние ботинки",
-		Desc = "Быстрее ходишь, сугробы меньше тормозят",
+		Desc = "Бегаешь быстрее, сугробы не держат",
 		MaxLevel = 5,
 		Cost = function(level)
 			return math.floor(150 * 1.8 ^ level)
@@ -249,7 +249,7 @@ Config.Upgrades = {
 	{
 		Id = "Contract",
 		Name = "Договор с ЖКХ",
-		Desc = "+10% монет за весь снег",
+		Desc = "Платят на 10% больше за любой снег",
 		MaxLevel = 20,
 		Cost = function(level)
 			return math.floor(250 * 1.7 ^ level)
@@ -285,9 +285,9 @@ Config.TasksPerDay = 3
 Config.TaskAllBonus = 300
 Config.TaskPool = {
 	{ Id = "Snow", Stat = "Snow", Text = "Убери %s снега", Goal = 300, Reward = 150 },
-	{ Id = "Sell", Stat = "Sold", Text = "Сдай %s снега в контейнер или грузовик", Goal = 200, Reward = 150 },
-	{ Id = "Blow", Stat = "Blown", Text = "Выдуй %s снега за пределы участков", Goal = 250, Reward = 200, NeedsBlower = true },
-	{ Id = "Clear", Stat = "Cleared", Text = "Помоги очистить участок %s раза", Goal = 2, Reward = 250 },
+	{ Id = "Sell", Stat = "Sold", Text = "Сдай %s снега", Goal = 200, Reward = 150 },
+	{ Id = "Blow", Stat = "Blown", Text = "Выдуй %s снега за забор", Goal = 250, Reward = 200, NeedsBlower = true },
+	{ Id = "Clear", Stat = "Cleared", Text = "Дочисть участок %s раза", Goal = 2, Reward = 250 },
 	{ Id = "Earn", Stat = "Earned", Text = "Заработай %s монет", Goal = 600, Reward = 200, ScaleGoal = true },
 	{ Id = "Blizzard", Stat = "BlizzardSnow", Text = "Убери %s снега во время метели", Goal = 40, Reward = 250 },
 }
@@ -361,8 +361,9 @@ end
 -- (число из ссылки на профиль: roblox.com/users/<UserId>/profile).
 ---------------------------------------------------------------------------
 Config.Titles = {
-	[12103883284] = "👑 Разработчик",
-	[1184996846] = "🧪 Тестировщик", -- walik23427 (VURasKomnnn)
+	-- значок — имя картинки из Icons, цвет — цвет надписи и префикса в чате
+	[12103883284] = { Text = "Разработчик", Icon = "crown", Color = Color3.fromRGB(255, 212, 90) },
+	[1184996846] = { Text = "Тестировщик", Icon = "flask", Color = Color3.fromRGB(130, 230, 140) }, -- walik23427
 }
 
 ---------------------------------------------------------------------------
@@ -420,23 +421,23 @@ end
 -- ведёт золотой луч: Zone:<Id>, Sell, Shop, Gate:<Id>.
 ---------------------------------------------------------------------------
 Config.Tutorial = {
-	{ Text = "Набери полное ведро снега", Reward = 25, Target = "Zone:Path",
+	{ Text = "Набей рюкзак снегом", Reward = 25, Target = "Zone:Path",
 		Done = function(d, f)
 			return f.Full == true or d.Stats.Sold > 0
 		end },
-	{ Text = "Сдай снег в контейнер", Reward = 50, Target = "Sell",
+	{ Text = "Отнеси снег на сдачу", Reward = 50, Target = "Sell",
 		Done = function(d)
 			return d.Stats.Sold > 0
 		end },
-	{ Text = "Купи «Широкую лопату» в магазине", Reward = 100, Target = "Shop",
+	{ Text = "Купи широкую лопату", Reward = 100, Target = "Shop",
 		Done = function(d)
 			return d.Tools.WideShovel == true
 		end },
-	{ Text = "Открой участок «Задний двор»", Reward = 150, Target = "Gate:Backyard",
+	{ Text = "Открой задний двор", Reward = 150, Target = "Gate:Backyard",
 		Done = function(d)
 			return d.Zones.Backyard == true
 		end },
-	{ Text = "Купи снегоуборщик в магазине", Reward = 300, Target = "Shop",
+	{ Text = "Купи снегоуборщик", Reward = 300, Target = "Shop",
 		Done = function(d)
 			return d.Tools.Blower == true
 		end },
@@ -450,10 +451,10 @@ Config.Tutorial = {
 Config.PetSlots = 3
 
 Config.Rarities = {
-	Common = { Name = "Обычный", Icon = "⚪", Color = Color3.fromRGB(220, 225, 235) },
-	Rare = { Name = "Редкий", Icon = "🔵", Color = Color3.fromRGB(110, 180, 255) },
-	Epic = { Name = "Эпический", Icon = "💜", Color = Color3.fromRGB(190, 120, 255) },
-	Legendary = { Name = "Легендарный", Icon = "⭐", Color = Color3.fromRGB(255, 205, 70) },
+	Common = { Name = "Обычный", Color = Color3.fromRGB(220, 225, 235) },
+	Rare = { Name = "Редкий", Color = Color3.fromRGB(110, 180, 255) },
+	Epic = { Name = "Эпический", Color = Color3.fromRGB(190, 120, 255) },
+	Legendary = { Name = "Легендарный", Color = Color3.fromRGB(255, 205, 70) },
 }
 
 Config.Pets = {

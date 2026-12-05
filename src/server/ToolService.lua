@@ -210,8 +210,8 @@ function ToolService.RefreshLoad(player)
 	refreshLoad(player)
 end
 
-local function notify(player, text, kind)
-	Remotes.Notify:FireClient(player, text, kind)
+local function notify(player, text, kind, icon)
+	Remotes.Notify:FireClient(player, text, kind, icon)
 end
 
 function ToolService.Sell(player, point)
@@ -221,7 +221,7 @@ function ToolService.Sell(player, point)
 		return
 	end
 	if s.load <= 0.05 then
-		notify(player, "Ведро пустое — сначала набери снега!", "info")
+		notify(player, "Рюкзак пустой. Сначала набери снега", "info", "backpack")
 		return
 	end
 	local coins = math.floor(s.loadValue * Config.CoinsPerUnit * Config.CoinMult(data) + 0.5)
@@ -240,7 +240,7 @@ function ToolService.Sell(player, point)
 	end
 	Remotes.Fx:FireClient(player, "sfx", "Sell")
 	Remotes.Fx:FireClient(player, "coins", coins)
-	notify(player, string.format("Снег сдан: +%d монет", coins), "good")
+	notify(player, string.format("+%d монет за снег", coins), "good", "coin")
 	GoalsService.Record(player, { Snow = sold, Sold = sold, Earned = coins })
 end
 
@@ -292,7 +292,7 @@ local function useTool(player)
 		if room <= 0.01 then
 			if now - s.lastFullNotice > 3 then
 				s.lastFullNotice = now
-				notify(player, "Ведро полное! Сдай снег в контейнер или грузовик.", "warn")
+				notify(player, "Рюкзак полный. Неси снег снеговику или в контейнер", "warn", "backpack")
 			end
 			return
 		end
@@ -302,7 +302,7 @@ local function useTool(player)
 			return
 		end
 		if not zoneUnlocked(player, zone) then
-			notify(player, "Этот участок ещё закрыт.", "warn")
+			notify(player, "Участок закрыт. Открыть можно у ворот", "warn", "lock")
 			return
 		end
 		local vol = SnowService.Scoop(zone, center, cfg.Radius, cfg.Amount, room, player)

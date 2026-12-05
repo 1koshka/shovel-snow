@@ -713,7 +713,7 @@ local function buildZone(zonesFolder, cfg)
 				Parent = barrier,
 			})
 			if wall.Name == "Gate" then
-				local pp = prompt(wall, "Открыть участок", cfg.Name .. " — " .. cfg.Price .. " монет", 0.5)
+				local pp = prompt(wall, "Открыть участок", cfg.Name .. ", " .. cfg.Price .. " монет", 0.5)
 				pp.MaxActivationDistance = 16
 				pp.Name = "UnlockPrompt"
 				pp:SetAttribute("ZoneId", cfg.Id)

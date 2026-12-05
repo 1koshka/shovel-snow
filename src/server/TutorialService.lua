@@ -32,10 +32,10 @@ function TutorialService.Check(data, flags, silent)
 		data.Tutorial += 1
 		if not silent then
 			data.Coins += step.Reward
-			table.insert(events, { Text = string.format("🎯 Цель выполнена: +%d монет", step.Reward),
+			table.insert(events, { Text = string.format("Готово. +%d монет", step.Reward), Icon = "target",
 				Reward = step.Reward, Step = data.Tutorial - 1 })
 			if data.Tutorial > #steps then
-				table.insert(events, { Text = "🎓 Обучение пройдено! Дальше — задания 📋 и питомцы 🐾", Reward = 0 })
+				table.insert(events, { Text = "Обучение пройдено. Дальше задания и питомцы", Reward = 0, Icon = "star" })
 			end
 		end
 	end
@@ -51,7 +51,7 @@ local function run(player, silent)
 	if #events > 0 then
 		local total = 0
 		for _, e in ipairs(events) do
-			Remotes.Notify:FireClient(player, e.Text, "big")
+			Remotes.Notify:FireClient(player, e.Text, "big", e.Icon)
 			total += e.Reward
 			if e.Step then
 				-- шаг 1 воронки — «зашёл», шаг N+1 — выполнена цель N

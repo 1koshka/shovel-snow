@@ -172,14 +172,24 @@ local ok, err = pcall(function()
 		local sizes = {}
 		for _, n in ipairs({ "ShopButton", "GoalsButton", "PetsButton", "InviteButton" }) do
 			local b = root:FindFirstChild(n)
-			table.insert(sizes, string.format("%s «%s» %d", n, b.Text, b.TextBounds.Y))
-			check(name .. ": текст кнопки " .. n .. " не мельче 12", b.TextBounds.Y >= 12, b.TextBounds.Y)
+			local ic = b:FindFirstChild("Icon")
+			check(name .. ": у кнопки " .. n .. " есть иконка", ic ~= nil and ic.Image ~= "" and ic.AbsoluteSize.X >= 28,
+				ic and ic.AbsoluteSize.X)
+			if b.Text ~= "" then
+				table.insert(sizes, string.format("%s «%s» %d", n, b.Text, b.TextBounds.Y))
+				check(name .. ": текст кнопки " .. n .. " не мельче 12", b.TextBounds.Y >= 12, b.TextBounds.Y)
+				check(name .. ": иконка не налезает на текст " .. n, ic.AbsolutePosition.X + ic.AbsoluteSize.X
+					<= b.AbsolutePosition.X + b.AbsoluteSize.X - b.TextBounds.X - 2, ic.AbsolutePosition.X)
+			else
+				table.insert(sizes, n .. " иконка " .. ic.AbsoluteSize.X)
+				check(name .. ": кнопка-иконка " .. n .. " не меньше 40", b.AbsoluteSize.X >= 40, b.AbsoluteSize.X)
+			end
 		end
 		table.insert(results.logs, name .. ": " .. table.concat(sizes, ", "))
 
 		-- Уведомления
-		UI.Notify("🎉 Новый питомец: 🟡 Северный олень (+50%)!", "big")
-		UI.Notify("Снег сдан: +1 234 567 монет", "good")
+		UI.Notify("Новый питомец: Северный олень (+50%)", "big", "egg")
+		UI.Notify("+1 234 567 монет за снег", "good", "coin")
 		settle()
 		checkTexts(name .. ", уведомления", root, root:FindFirstChild("Toasts"))
 		local obj = root:FindFirstChild("Toasts"):FindFirstChild("Objective")
@@ -216,8 +226,8 @@ local ok, err = pcall(function()
 			checkTexts(name .. ", магазин/" .. tab, root, shop)
 		end
 		for _, b in ipairs(shop:GetDescendants()) do
-			if b:IsA("TextButton") and (b.Name == "Close" or b.Parent.Name == "Tabs") then
-				checkClick(name .. ", магазин/" .. b.Name .. " «" .. b.Text .. "»", b)
+			if b:IsA("GuiButton") and (b.Name == "Close" or b.Parent.Name == "Tabs") then
+				checkClick(name .. ", магазин/" .. b.Name .. " «" .. (b:IsA("TextButton") and b.Text or "икона") .. "»", b)
 			end
 		end
 		UI.OpenShop("Pets") -- на этой вкладке больше всего карточек
@@ -233,8 +243,8 @@ local ok, err = pcall(function()
 		local goalsFrame = root:FindFirstChild("Goals")
 		checkTexts(name .. ", задания", root, goalsFrame)
 		for _, b in ipairs(goalsFrame:GetDescendants()) do
-			if b:IsA("TextButton") and (b.Name == "Close" or b.Parent.Name == "Tabs") then
-				checkClick(name .. ", задания/" .. b.Name .. " «" .. b.Text .. "»", b)
+			if b:IsA("GuiButton") and (b.Name == "Close" or b.Parent.Name == "Tabs") then
+				checkClick(name .. ", задания/" .. b.Name .. " «" .. (b:IsA("TextButton") and b.Text or "икона") .. "»", b)
 			end
 		end
 

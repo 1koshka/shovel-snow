@@ -16,7 +16,7 @@ local rng = Random.new()
 
 local function petLabel(pet)
 	local r = Config.Rarities[pet.Rarity]
-	return string.format("%s %s (+%d%%)", r.Icon, pet.Name, math.floor(pet.Bonus * 100 + 0.5))
+	return string.format("%s (+%d%%)", pet.Name, math.floor(pet.Bonus * 100 + 0.5))
 end
 PetService.Label = petLabel
 
@@ -28,7 +28,7 @@ function PetService.Hatch(data, eggId, roll)
 		return false, "Нет такого яйца"
 	end
 	if data.Coins < egg.Price then
-		return false, "Не хватает монет"
+		return false, "Монет пока мало"
 	end
 	data.Coins -= egg.Price
 	local id = Config.RollEgg(egg, roll or rng:NextNumber())
@@ -36,8 +36,7 @@ function PetService.Hatch(data, eggId, roll)
 	data.Stats.Hatched = (data.Stats.Hatched or 0) + 1
 	local pet = Config.GetPet(id)
 	local first = data.Pets[id] == 1
-	return true, string.format("🥚 %s: %s%s", first and "Новый питомец" or "Питомец", petLabel(pet),
-		first and "!" or ""), id
+	return true, string.format("%s: %s", first and "Новый питомец" or "Ещё один", petLabel(pet)), id
 end
 
 -- Атрибут видят все клиенты и рисуют питомцев за игроком

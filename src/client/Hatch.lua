@@ -299,7 +299,7 @@ function Hatch.Play(root, eggId, petId, isNew, onDone)
 		end
 		label({
 			Name = "Rarity",
-			Text = rarity.Icon .. " " .. rarity.Name,
+			Text = rarity.Name,
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, textTop, y0),
 			Size = UDim2.new(0.8, 0, 0, lineH * 0.7),

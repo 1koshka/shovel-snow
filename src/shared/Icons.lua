@@ -1,0 +1,32 @@
+-- Иконки интерфейса (картинки из tools/icons, загружены tools/icons/upload_all.py).
+-- Icons.coin → "rbxassetid://..."
+
+return {
+	arrow = "rbxassetid://131453973882725",
+	backpack = "rbxassetid://72480356705006",
+	bucket = "rbxassetid://97043036125753",
+	check = "rbxassetid://116725139078319",
+	close = "rbxassetid://123838965620736",
+	coin = "rbxassetid://124956023223112",
+	crown = "rbxassetid://95740673149436",
+	egg = "rbxassetid://72674532595777",
+	fire = "rbxassetid://106613061808564",
+	flask = "rbxassetid://77088751103710",
+	gift = "rbxassetid://129494653959899",
+	invite = "rbxassetid://140733397861927",
+	lock = "rbxassetid://112293988786611",
+	music = "rbxassetid://113494648531749",
+	mute = "rbxassetid://126580278850848",
+	pets = "rbxassetid://100042593513974",
+	quests = "rbxassetid://110023957577745",
+	rebirth = "rbxassetid://98914106690102",
+	shop = "rbxassetid://116642089682629",
+	snowflake = "rbxassetid://108779072097170",
+	sound = "rbxassetid://101920348764507",
+	star = "rbxassetid://138858049139097",
+	target = "rbxassetid://137091691071107",
+	tools = "rbxassetid://138975470468394",
+	trophy = "rbxassetid://108063485958444",
+	upgrade = "rbxassetid://109057678768589",
+	zone = "rbxassetid://96041019850478",
+}

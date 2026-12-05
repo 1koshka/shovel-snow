@@ -52,7 +52,7 @@ local ok, err = pcall(function()
 		end
 	end
 	check("имя на доске", texts["1. builderman"] == true)
-	check("счёт на доске", texts["900 ❄"] == true)
+	check("счёт на доске", texts["900"] == true)
 	LB.ShowOnBoard("Week", {})
 	local weekBoard = workspace:FindFirstChild("Leaderboard_Week", true)
 	local emptyShown = false
@@ -66,8 +66,9 @@ local ok, err = pcall(function()
 	-- Титулы
 	check("титул разработчика", Titles.TitleFor(12103883284) ~= nil)
 	check("у обычного игрока титула нет", Titles.TitleFor(1) == nil)
-	local tag = Titles.MakeTag("🧪 Тестировщик")
-	check("табличка титула", tag:IsA("BillboardGui") and tag:FindFirstChildOfClass("TextLabel").Text == "🧪 Тестировщик")
+	local tag = Titles.MakeTag(Titles.TitleFor(1184996846))
+	check("табличка титула", tag:IsA("BillboardGui") and tag:FindFirstChildOfClass("TextLabel").Text == "Тестировщик"
+		and tag:FindFirstChild("Icon") and tag.Icon.Image ~= "")
 end)
 if not ok then
 	check("тест выполнился без ошибок", false, err)

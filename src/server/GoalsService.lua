@@ -38,7 +38,8 @@ local function checkAchievements(data, events)
 			local reward = a.Tiers[level][2]
 			data.Coins += reward
 			table.insert(events, {
-				Text = string.format("🏆 Достижение «%s» %d: +%s монет", a.Name, level, fmt(reward)),
+				Text = string.format("%s, уровень %d. +%s монет", a.Name, level, fmt(reward)),
+				Icon = "trophy",
 				Reward = reward,
 				Sku = "Achievement",
 			})
@@ -88,7 +89,8 @@ function GoalsService.CheckDay(data, now)
 	local reward = math.floor(Config.DailyRewards[idx] * Config.RewardScale(data.Zones))
 	data.Coins += reward
 	table.insert(events, {
-		Text = string.format("🎁 Награда за вход, день %d: +%s монет", d.Streak, fmt(reward)),
+		Text = string.format("День %d подряд. Держи +%s монет", d.Streak, fmt(reward)),
+		Icon = "gift",
 		Reward = reward,
 		Sku = "DailyReward",
 	})
@@ -132,7 +134,8 @@ function GoalsService.Apply(data, stats, now)
 				t.Done = true
 				data.Coins += t.Reward
 				table.insert(events, {
-					Text = string.format("✅ Задание выполнено: +%s монет", fmt(t.Reward)),
+					Text = string.format("Задание готово. +%s монет", fmt(t.Reward)),
+					Icon = "check",
 					Reward = t.Reward,
 					Sku = "Task",
 				})
@@ -149,7 +152,8 @@ function GoalsService.Apply(data, stats, now)
 			local bonus = math.floor(Config.TaskAllBonus * Config.RewardScale(data.Zones))
 			data.Coins += bonus
 			table.insert(events, {
-				Text = string.format("🌟 Все задания дня выполнены! Бонус +%s монет", fmt(bonus)),
+				Text = string.format("Все задания на сегодня закрыты. +%s монет", fmt(bonus)),
+				Icon = "star",
 				Reward = bonus,
 				Sku = "AllTasks",
 			})
@@ -170,7 +174,7 @@ local function announce(player, events)
 	local total = 0
 	local data = DataService.Get(player)
 	for _, e in ipairs(events) do
-		Remotes.Notify:FireClient(player, e.Text, "big")
+		Remotes.Notify:FireClient(player, e.Text, "big", e.Icon)
 		total += e.Reward or 0
 		if data and (e.Reward or 0) > 0 then
 			Analytics.Earn(player, e.Reward, data.Coins, e.Sku == "DailyReward" and "TimedReward" or "Gameplay",

@@ -200,7 +200,7 @@ function DataService.Load(player)
 		data, ok = loadKey(keyFor(player))
 		if not ok and player.Parent then
 			warn("[DataService] Не удалось загрузить данные", player.Name)
-			player:Kick("Не получилось загрузить твой прогресс. Он в сохранности — зайди ещё раз через минуту.")
+			player:Kick("Не удалось загрузить прогресс. Он цел, зайди снова через минуту")
 			return nil
 		end
 		if not player.Parent then

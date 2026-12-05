@@ -142,7 +142,7 @@ function Main.Start()
 				Analytics.Earn(player, bonus, data.Coins, "Gameplay", "ZoneCleared")
 				Remotes.Fx:FireClient(player, "coins", bonus)
 				Remotes.Notify:FireClient(player,
-					string.format("«%s» очищен! Бонус +%d монет", zone.cfg.Name, bonus), "big")
+					string.format("%s чистый. Бонус +%d монет", zone.cfg.Name, bonus), "big", "zone")
 				GoalsService.Record(player, { Cleared = 1, Earned = bonus })
 			end
 		end
@@ -158,10 +158,10 @@ function Main.Start()
 			task.wait(math.random(b.MinInterval, b.MaxInterval))
 			SnowService.SetBlizzard(true)
 			Remotes.Notify:FireAllClients(
-				string.format("Метель! Снег идёт сильнее и стоит ×%.1f", b.ValueMult), "big")
+				string.format("Метель. Снега больше, и он дороже в %.1f раза", b.ValueMult), "big", "snowflake")
 			task.wait(b.Duration)
 			SnowService.SetBlizzard(false)
-			Remotes.Notify:FireAllClients("Метель закончилась", "info")
+			Remotes.Notify:FireAllClients("Метель стихла", "info", "snowflake")
 		end
 	end)
 

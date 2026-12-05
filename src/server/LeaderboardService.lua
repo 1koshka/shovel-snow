@@ -190,7 +190,7 @@ local function buildBoard(parent, kind, title, subtitle, pos, facing)
 			Enum.Font.GothamBold, Enum.TextXAlignment.Right)
 		rows[i] = { name = nameLabel, score = scoreLabel }
 	end
-	local empty = label("Пока пусто — стань первым!", UDim2.new(1, -40, 0, 30), UDim2.fromOffset(20, 200))
+	local empty = label("Пока пусто. Будь первым", UDim2.new(1, -40, 0, 30), UDim2.fromOffset(20, 200))
 	boards[kind] = { rows = rows, empty = empty, model = model }
 	return model
 end
@@ -205,7 +205,7 @@ function LeaderboardService.ShowOnBoard(kind, entries)
 		local e = entries[i]
 		if e then
 			row.name.Text = string.format("%d. %s", i, nameOf(e.UserId))
-			row.score.Text = fmt(e.Score) .. " ❄"
+			row.score.Text = fmt(e.Score)
 		else
 			row.name.Text = ""
 			row.score.Text = ""

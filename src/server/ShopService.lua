@@ -21,16 +21,16 @@ local function buyTool(player, data, id)
 		return false, "Нет такого инструмента"
 	end
 	if data.Tools[id] then
-		return false, "Уже куплено"
+		return false, "Он уже у тебя"
 	end
 	if data.Coins < cfg.Price then
-		return false, "Не хватает монет"
+		return false, "Монет пока мало"
 	end
 	data.Coins = data.Coins - cfg.Price
 	data.Tools[id] = true
 	DataService.Changed(player)
 	ToolService.GiveOwnedTools(player)
-	return true, "Куплено: " .. cfg.Name
+	return true, cfg.Name .. " теперь твой"
 end
 
 local function buyUpgrade(player, data, id)
@@ -40,17 +40,17 @@ local function buyUpgrade(player, data, id)
 	end
 	local level = data.Upgrades[id] or 0
 	if level >= cfg.MaxLevel then
-		return false, "Максимальный уровень"
+		return false, "Это уже максимум"
 	end
 	local cost = cfg.Cost(level)
 	if data.Coins < cost then
-		return false, "Не хватает монет"
+		return false, "Монет пока мало"
 	end
 	data.Coins = data.Coins - cost
 	data.Upgrades[id] = level + 1
 	DataService.Changed(player)
 	ToolService.RefreshLoad(player)
-	return true, string.format("%s: уровень %d", cfg.Name, level + 1)
+	return true, string.format("%s, уровень %d", cfg.Name, level + 1)
 end
 
 local function unlockZone(player, data, id)
@@ -59,7 +59,7 @@ local function unlockZone(player, data, id)
 		return false, "Нет такого участка"
 	end
 	if data.Zones[id] then
-		return false, "Участок уже открыт"
+		return false, "Тут уже открыто"
 	end
 	if data.Coins < cfg.Price then
 		return false, string.format("Нужно %d монет", cfg.Price)
@@ -67,14 +67,14 @@ local function unlockZone(player, data, id)
 	data.Coins = data.Coins - cfg.Price
 	data.Zones[id] = true
 	DataService.Changed(player)
-	return true, "Открыт участок «" .. cfg.Name .. "»!"
+	return true, cfg.Name .. " открыт. Вперёд!"
 end
 
 -- Ядро перерождения: меняет только таблицу данных (проверяется тестами).
 function ShopService.ApplyRebirth(data)
 	local need = Config.GetZone(Config.RebirthZone())
 	if not data.Zones[need.Id] then
-		return false, "Сначала открой участок «" .. need.Name .. "»"
+		return false, "Сначала открой " .. need.Name
 	end
 	data.Coins = 0
 	data.Tools = { Shovel = true }
@@ -82,7 +82,7 @@ function ShopService.ApplyRebirth(data)
 	data.Zones = { [Config.Zones[1].Id] = true }
 	data.Stats.Rebirths = (data.Stats.Rebirths or 0) + 1
 	local n = data.Stats.Rebirths
-	return true, string.format("♻ Перерождение %d! Теперь все монеты ×%s", n,
+	return true, string.format("Перерождение %d. Теперь монеты x%s", n,
 		tostring(Config.RebirthMult(n)))
 end
 

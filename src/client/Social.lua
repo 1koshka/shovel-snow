@@ -44,7 +44,7 @@ function Social.Invite(notify)
 		track("InviteOpened")
 		pcall(SocialService.PromptGameInvite, SocialService, player)
 	elseif notify then
-		notify("Приглашения недоступны на этом аккаунте", "info")
+		notify("На этом аккаунте приглашения выключены", "info")
 	end
 end
 
@@ -61,7 +61,7 @@ function Social.StartFavoriteTimer(isAsked, markAsked, notify)
 			return -- уже в избранном
 		end
 		if notify then
-			notify("Нравится игра? Добавь её в избранное ⭐", "big")
+			notify("Нравится? Добавь игру в избранное", "big")
 		end
 		task.wait(1.5)
 		track("FavoritePrompt")

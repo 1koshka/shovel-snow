@@ -1,0 +1,160 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent}svg{display:block}</style></head><body>
+<svg id="defs" width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#f2a516"/></linearGradient>
+    <linearGradient id="goldD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0b429"/><stop offset="1" stop-color="#c77a08"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc8ff"/><stop offset="1" stop-color="#2f7fe0"/></linearGradient>
+    <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9f7ff"/><stop offset="1" stop-color="#9fd4f7"/></linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7b72"/><stop offset="1" stop-color="#d93a3a"/></linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8be38a"/><stop offset="1" stop-color="#2fa84f"/></linearGradient>
+    <linearGradient id="purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d4a2ff"/><stop offset="1" stop-color="#8a4fd8"/></linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a066"/><stop offset="1" stop-color="#a5683a"/></linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#ead9b8"/></linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc062"/><stop offset="1" stop-color="#ff6a1f"/></linearGradient>
+    <linearGradient id="gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d3e3"/><stop offset="1" stop-color="#7d8aa3"/></linearGradient>
+  </defs>
+</svg>
+<div id="out"></div>
+<script>
+const O = '#1b2440'; // контур
+const SW = 9;        // толщина контура
+const s = (d, fill, extra = '') => `<path d="${d}" fill="${fill}" stroke="${O}" stroke-width="${SW}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
+const hl = (d, op = 0.55) => `<path d="${d}" fill="none" stroke="#fff" stroke-opacity="${op}" stroke-width="7" stroke-linecap="round"/>`;
+const c = (x, y, r, fill, extra = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${O}" stroke-width="${SW}" ${extra}/>`;
+const shadow = (cx = 128, cy = 226, rx = 70) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="10" fill="#000" opacity="0.18"/>`;
+
+const ICONS = {
+  coin: () => shadow() +
+    `<ellipse cx="128" cy="140" rx="82" ry="82" fill="url(#goldD)" stroke="${O}" stroke-width="${SW}"/>` +
+    `<ellipse cx="128" cy="124" rx="82" ry="82" fill="url(#gold)" stroke="${O}" stroke-width="${SW}"/>` +
+    `<ellipse cx="128" cy="124" rx="56" ry="56" fill="none" stroke="#d98a0b" stroke-width="8"/>` +
+    `<path d="M128 84 L138 110 L166 112 L144 129 L152 156 L128 140 L104 156 L112 129 L90 112 L118 110 Z" fill="#fff6c9" stroke="#d98a0b" stroke-width="6" stroke-linejoin="round"/>` +
+    hl('M76 98 Q90 64 128 58', 0.7),
+  bucket: () => shadow() +
+    s('M58 98 L198 98 L180 214 Q128 228 76 214 Z', 'url(#blue)') +
+    `<path d="M70 150 Q128 166 186 150" fill="none" stroke="${O}" stroke-width="6" opacity="0.35"/>` +
+    s('M52 100 Q60 46 104 60 Q118 30 150 46 Q192 40 204 100 Z', 'url(#ice)') +
+    s('M62 108 Q40 40 128 34 Q216 40 194 108', 'none', 'stroke-width="7"') +
+    hl('M80 118 L90 196', 0.5),
+  shop: () => shadow() +
+    s('M56 120 L200 120 L190 214 L66 214 Z', 'url(#wood)') +
+    s('M40 120 L56 62 L200 62 L216 120 Z', 'url(#red)') +
+    `<path d="M76 62 L68 120 M108 62 L104 120 M148 62 L152 120 M180 62 L188 120" stroke="#fff" stroke-width="10" opacity="0.85"/>` +
+    s('M40 120 L216 120', 'none') +
+    s('M100 214 L100 160 L156 160 L156 214', 'url(#ice)') +
+    hl('M74 136 L72 196', 0.4),
+  quests: () => shadow() +
+    s('M60 50 L196 50 L196 216 L60 216 Z', 'url(#paper)') +
+    s('M96 34 L160 34 L160 66 L96 66 Z', 'url(#wood)') +
+    s('M82 104 l14 14 l26 -28', 'none', 'stroke="#2fa84f" stroke-width="12"') +
+    `<path d="M136 108 L176 108 M136 152 L176 152 M82 196 L176 196" stroke="${O}" stroke-width="9" stroke-linecap="round" opacity="0.75"/>` +
+    s('M82 148 l14 14 l26 -28', 'none', 'stroke="#2fa84f" stroke-width="12"'),
+  pets: () => shadow() +
+    s('M128 214 C70 214 64 170 92 148 C112 132 144 132 164 148 C192 170 186 214 128 214 Z', 'url(#purple)') +
+    c(70, 108, 24, 'url(#purple)') + c(186, 108, 24, 'url(#purple)') +
+    c(104, 66, 25, 'url(#purple)') + c(152, 66, 25, 'url(#purple)') +
+    hl('M98 160 Q112 148 128 148', 0.6),
+  invite: () => shadow() +
+    c(92, 92, 30, 'url(#green)') + s('M38 206 Q40 140 92 138 Q144 140 146 206 Z', 'url(#green)') +
+    c(164, 100, 26, 'url(#blue)') + s('M118 206 Q122 150 164 148 Q206 150 210 206 Z', 'url(#blue)') +
+    c(196, 62, 26, 'url(#gold)') + `<path d="M196 48 L196 76 M182 62 L210 62" stroke="${O}" stroke-width="9" stroke-linecap="round"/>`,
+  music: () => shadow() +
+    s('M100 60 L196 40 L196 170', 'none', 'stroke-width="16"') +
+    s('M100 60 L100 190', 'none', 'stroke-width="16"') +
+    `<ellipse cx="78" cy="192" rx="30" ry="24" fill="url(#purple)" stroke="${O}" stroke-width="${SW}" transform="rotate(-20 78 192)"/>` +
+    `<ellipse cx="174" cy="172" rx="30" ry="24" fill="url(#purple)" stroke="${O}" stroke-width="${SW}" transform="rotate(-20 174 172)"/>` +
+    s('M100 60 L196 40 L196 76 L100 96 Z', 'url(#purple)'),
+  sound: () => shadow() +
+    s('M44 104 L84 104 L134 60 L134 196 L84 152 L44 152 Z', 'url(#blue)') +
+    s('M160 96 Q180 128 160 160', 'none', 'stroke-width="12"') +
+    s('M184 72 Q222 128 184 184', 'none', 'stroke-width="12"'),
+  mute: () => shadow() +
+    s('M44 104 L84 104 L134 60 L134 196 L84 152 L44 152 Z', 'url(#gray)') +
+    s('M160 100 L212 152 M212 100 L160 152', 'none', 'stroke="#d93a3a" stroke-width="16"'),
+  egg: () => shadow() +
+    s('M128 30 C186 30 210 120 206 156 C202 200 168 220 128 220 C88 220 54 200 50 156 C46 120 70 30 128 30 Z', 'url(#ice)') +
+    `<circle cx="100" cy="150" r="13" fill="#7cc8ff"/><circle cx="158" cy="118" r="17" fill="#7cc8ff"/><circle cx="140" cy="182" r="10" fill="#7cc8ff"/>` +
+    hl('M86 84 Q98 56 120 48', 0.8),
+  trophy: () => shadow() +
+    s('M84 40 L172 40 L168 110 Q160 150 128 152 Q96 150 88 110 Z', 'url(#gold)') +
+    s('M86 60 Q42 60 52 96 Q60 120 92 122', 'none', 'stroke-width="12"') +
+    s('M170 60 Q214 60 204 96 Q196 120 164 122', 'none', 'stroke-width="12"') +
+    s('M116 152 L140 152 L144 186 L112 186 Z', 'url(#goldD)') +
+    s('M80 186 L176 186 L180 214 L76 214 Z', 'url(#wood)') +
+    hl('M104 60 L106 104', 0.7),
+  gift: () => shadow() +
+    s('M56 110 L200 110 L200 214 L56 214 Z', 'url(#red)') +
+    s('M44 80 L212 80 L212 116 L44 116 Z', 'url(#red)') +
+    s('M112 80 L144 80 L144 214 L112 214 Z', 'url(#gold)') +
+    s('M128 80 Q84 30 70 56 Q62 80 128 80 Q194 80 186 56 Q172 30 128 80 Z', 'url(#gold)'),
+  star: () => shadow() +
+    s('M128 28 L156 94 L226 100 L172 146 L190 216 L128 178 L66 216 L84 146 L30 100 L100 94 Z', 'url(#gold)') +
+    hl('M110 84 L124 52', 0.8),
+  lock: () => shadow() +
+    s('M84 112 L84 84 Q84 40 128 40 Q172 40 172 84 L172 112', 'none', 'stroke-width="18"') +
+    s('M60 108 L196 108 L196 214 L60 214 Z', 'url(#gold)') +
+    s('M128 146 L128 178', 'none', 'stroke-width="14"') + c(128, 146, 12, O),
+  snowflake: () => {
+    let p = '';
+    for (let i = 0; i < 6; i++) {
+      const a = i * 60;
+      p += `<g transform="rotate(${a} 128 128)"><path d="M128 128 L128 34 M128 64 L104 44 M128 64 L152 44 M128 94 L110 80 M128 94 L146 80" stroke="${O}" stroke-width="22" stroke-linecap="round"/></g>`;
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = i * 60;
+      p += `<g transform="rotate(${a} 128 128)"><path d="M128 128 L128 34 M128 64 L104 44 M128 64 L152 44 M128 94 L110 80 M128 94 L146 80" stroke="#bfe6ff" stroke-width="10" stroke-linecap="round"/></g>`;
+    }
+    return p + `<circle cx="128" cy="128" r="14" fill="#fff" stroke="${O}" stroke-width="6"/>`;
+  },
+  fire: () => shadow() +
+    s('M128 220 C74 220 54 180 62 142 C70 106 100 96 98 52 C134 72 150 100 146 126 C158 114 162 96 160 82 C196 112 206 150 198 176 C190 204 164 220 128 220 Z', 'url(#orange)') +
+    s('M128 214 C104 214 94 196 98 178 C102 160 118 152 118 132 C140 146 148 162 146 178 C154 170 156 162 156 156 C166 170 166 186 160 196 C154 208 142 214 128 214 Z', 'url(#gold)', 'stroke-width="6"'),
+  target: () => shadow() +
+    c(128, 128, 92, 'url(#red)') + c(128, 128, 62, '#fff') + c(128, 128, 32, 'url(#red)') +
+    s('M128 128 L206 50', 'none', 'stroke-width="12"') + s('M206 50 L188 46 L192 30 L210 26 L214 42 Z', 'url(#green)', 'stroke-width="6"'),
+  check: () => shadow() + c(128, 128, 92, 'url(#green)') + s('M84 130 L116 162 L174 98', 'none', 'stroke="#fff" stroke-width="22"'),
+  rebirth: () => shadow() +
+    `<path d="M186 104 A66 66 0 1 0 184 164" fill="none" stroke="${O}" stroke-width="44" stroke-linecap="round"/>` +
+    `<path d="M186 104 A66 66 0 1 0 184 164" fill="none" stroke="url(#green)" stroke-width="26" stroke-linecap="round"/>` +
+    s('M214 54 L214 128 L148 112 Z', 'url(#green)'),
+  crown: () => shadow() +
+    s('M44 196 L36 82 L90 128 L128 56 L166 128 L220 82 L212 196 Z', 'url(#gold)') +
+    c(128, 158, 14, 'url(#red)') + c(84, 168, 10, 'url(#blue)') + c(172, 168, 10, 'url(#blue)'),
+  flask: () => shadow() +
+    s('M104 36 L152 36 L152 96 L210 196 Q216 214 196 214 L60 214 Q40 214 46 196 L104 96 Z', 'url(#ice)') +
+    s('M70 160 L186 160 L206 196 Q210 206 196 206 L60 206 Q46 206 50 196 Z', 'url(#green)', 'stroke-width="0"') +
+    s('M96 36 L160 36', 'none', 'stroke-width="14"') +
+    `<circle cx="118" cy="186" r="9" fill="#fff" opacity="0.8"/><circle cx="150" cy="176" r="6" fill="#fff" opacity="0.8"/>`,
+  close: () => c(128, 128, 96, 'url(#red)') + s('M92 92 L164 164 M164 92 L92 164', 'none', 'stroke="#fff" stroke-width="24"'),
+  arrow: () => s('M128 226 L44 130 L96 130 L96 34 L160 34 L160 130 L212 130 Z', 'url(#gold)') + hl('M112 50 L112 120', 0.7),
+  backpack: () => shadow() +
+    s('M70 70 Q70 40 128 40 Q186 40 186 70 L196 200 Q196 218 176 218 L80 218 Q60 218 60 200 Z', 'url(#blue)') +
+    s('M88 130 L168 130 L168 196 L88 196 Z', 'url(#blue)') +
+    s('M70 76 Q60 30 128 32 Q196 30 186 76 Q128 92 70 76 Z', 'url(#ice)') +
+    s('M118 150 L138 150', 'none', 'stroke-width="10"'),
+  tools: () => shadow() +
+    s('M176 34 L198 56 L120 134 L98 112 Z', 'url(#wood)') +
+    s('M168 26 Q186 14 206 34 Q226 54 214 72 L200 62 Q206 52 196 44 Q188 36 178 42 Z', 'url(#wood)') +
+    s('M92 98 L136 142 Q134 196 82 216 Q50 226 38 214 Q28 202 38 172 Q58 120 92 98 Z', 'url(#gray)') +
+    hl('M64 168 Q72 140 92 124', 0.7),
+  upgrade: () => shadow() + c(128, 128, 92, 'url(#blue)') + s('M128 58 L184 120 L148 120 L148 192 L108 192 L108 120 L72 120 Z', '#fff'),
+  zone: () => shadow() +
+    s('M60 214 L60 40', 'none', 'stroke-width="14"') +
+    s('M60 44 L196 44 L170 86 L196 128 L60 128 Z', 'url(#red)') +
+    s('M30 214 Q128 180 226 214 Z', 'url(#ice)'),
+};
+
+const out = document.getElementById('out');
+const only = new URLSearchParams(location.search).get('icon');
+for (const [name, fn] of Object.entries(ICONS)) {
+  if (only && only !== name) continue;
+  const wrap = document.createElement('div');
+  wrap.id = 'icon-' + name;
+  wrap.style.cssText = 'width:256px;height:256px;display:inline-block';
+  wrap.innerHTML = `<svg width="256" height="256" viewBox="0 0 256 256">${document.getElementById('defs').innerHTML}${fn()}</svg>`;
+  out.appendChild(wrap);
+}
+window.ICON_NAMES = Object.keys(ICONS);
+window.DONE = true;
+</script></body></html>

@@ -13,6 +13,7 @@ local Sounds = require(script:WaitForChild("Sounds"))
 local Pets = require(script:WaitForChild("Pets"))
 local Social = require(script:WaitForChild("Social"))
 local Hatch = require(script:WaitForChild("Hatch"))
+local Style = require(script:WaitForChild("Style"))
 local Backpacks = require(script:WaitForChild("Backpacks"))
 
 local player = Players.LocalPlayer
@@ -111,11 +112,11 @@ local function updateZoneBoards()
 		b.fill.BackgroundColor3 = clean >= Config.ZoneCompleteRatio and Color3.fromRGB(255, 210, 80)
 			or Color3.fromRGB(110, 220, 130)
 		if not unlocked then
-			b.text.Text = string.format("🔒 %s\n%s монет", b.cfg.Name, UI.FormatNumber(b.cfg.Price))
+			b.text.Text = string.format("%s\nОткрыть за %s", b.cfg.Name, UI.FormatNumber(b.cfg.Price))
 		elseif restUntil > now then
-			b.text.Text = string.format("%s\n✨ Чисто! Снег через %d с", b.cfg.Name, math.ceil(restUntil - now))
+			b.text.Text = string.format("%s\nЧисто. Новый снег через %d с", b.cfg.Name, math.ceil(restUntil - now))
 		else
-			b.text.Text = string.format("%s\nЧисто: %d%%", b.cfg.Name, math.floor(clean * 100))
+			b.text.Text = string.format("%s\nУбрано %d%%", b.cfg.Name, math.floor(clean * 100))
 		end
 	end
 end
@@ -190,12 +191,12 @@ local function controlsHint()
 	local last = UserInputService:GetLastInputType()
 	if last == Enum.UserInputType.Touch
 		or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) then
-		return "Подойди к снегу и зажми палец на экране — лопата начнёт копать"
+		return "Зажми палец на снегу, чтобы копать"
 	end
 	if last.Name:find("Gamepad") or (UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled) then
-		return "Подойди к снегу и зажми R2, чтобы копать"
+		return "Подойди к снегу и держи R2"
 	end
-	return "Подойди к снегу и зажми левую кнопку мыши, чтобы копать"
+	return "Подойди к снегу и держи левую кнопку мыши"
 end
 
 local function onCharacter(char)
@@ -209,7 +210,7 @@ local function onCharacter(char)
 		local load = player:GetAttribute("Load") or 0
 		local newbie = not state or (state.TotalSnow or 0) < 30
 		if load == 0 and newbie then
-			UI.Notify(controlsHint(), "info")
+			UI.Notify(controlsHint(), "info", "tools")
 		end
 	end)
 end
@@ -238,7 +239,7 @@ UI.Build(function(action, id)
 		local shopWasOpen = UI.CloseShop()
 		Hatch.Play(UI.Root(), id, petId, isNew, function()
 			Sounds.Play("Reward")
-			UI.Notify(msg, "big")
+			UI.Notify(msg, "big", "egg")
 			if shopWasOpen then
 				UI.OpenShop("Pets") -- удобно открыть следующее яйцо
 			end
@@ -246,7 +247,7 @@ UI.Build(function(action, id)
 		return
 	end
 	Sounds.Play(ok and "Buy" or "Deny")
-	UI.Notify(msg or "Ошибка", ok and "good" or "warn")
+	UI.Notify(msg or "Что-то пошло не так", ok and "good" or "warn", ok and "check" or "lock")
 end, function(key, on)
 	-- переключатели «Музыка» и «Звуки»
 	if key == "Music" then
@@ -305,11 +306,11 @@ player:GetAttributeChangedSignal("Load"):Connect(onLoadChanged)
 player:GetAttributeChangedSignal("Capacity"):Connect(onLoadChanged)
 onLoadChanged()
 
-Remotes.Notify.OnClientEvent:Connect(function(text, kind)
+Remotes.Notify.OnClientEvent:Connect(function(text, kind, icon)
 	if kind == "big" then
 		Sounds.Play("Reward")
 	end
-	UI.Notify(text, kind)
+	UI.Notify(text, kind, icon)
 end)
 Remotes.OpenShop.OnClientEvent:Connect(function(tab)
 	UI.OpenShop(tab)
@@ -421,7 +422,7 @@ beam.Enabled = false
 beam.Parent = guideTarget
 
 local guideLabel = Instance.new("BillboardGui")
-guideLabel.Size = UDim2.fromOffset(200, 50)
+guideLabel.Size = UDim2.fromOffset(200, 96)
 guideLabel.StudsOffset = Vector3.new(0, 2.5, 0)
 guideLabel.AlwaysOnTop = true
 guideLabel.LightInfluence = 0
@@ -433,16 +434,30 @@ do
 	local t = Instance.new("TextLabel")
 	guideText = t
 	t.BackgroundTransparency = 1
-	t.Size = UDim2.fromScale(1, 1)
+	t.Size = UDim2.new(1, 0, 0, 44)
 	t.Font = Enum.Font.FredokaOne
-	t.Text = "Сдай снег сюда 👇"
+	t.Text = "Сдай снег"
 	t.TextColor3 = Color3.fromRGB(255, 210, 80)
 	t.TextScaled = true
 	local s = Instance.new("UIStroke")
-	s.Thickness = 2
-	s.Color = Color3.fromRGB(80, 50, 0)
+	s.Thickness = 3
+	s.Color = Style.OUTLINE
 	s.Parent = t
 	t.Parent = guideLabel
+	-- стрелка вниз подпрыгивает
+	local arrow = Style.icon("arrow", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 46),
+		Size = UDim2.fromOffset(44, 44),
+		Parent = guideLabel,
+	})
+	task.spawn(function()
+		while true do
+			local y = 46 + math.abs(math.sin(os.clock() * 5)) * 8
+			arrow.Position = UDim2.new(0.5, 0, 0, y)
+			task.wait()
+		end
+	end)
 end
 
 local function nearestSellPoint(pos)
@@ -467,14 +482,14 @@ local function tutorialTarget(hrp)
 	local kind, arg = step.Target:match("^(%w+):?(%w*)$")
 	if kind == "Sell" then
 		local p = nearestSellPoint(hrp.Position)
-		return p and p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Сдай снег сюда 👇"
+		return p and p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Сдай снег"
 	elseif kind == "Shop" then
 		local p = CollectionService:GetTagged("ShopPoint")[1]
-		return p and p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Магазин 👇"
+		return p and p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Магазин"
 	elseif kind == "Gate" then
 		local folder = zonesFolder:FindFirstChild(arg)
 		local gate = folder and folder:FindFirstChild("Gate", true)
-		return gate and gate.Position + Vector3.new(0, gate.Size.Y / 2 + 0.5, 0), "Открой участок 👇"
+		return gate and gate.Position + Vector3.new(0, gate.Size.Y / 2 + 0.5, 0), "Открой участок"
 	elseif kind == "Zone" then
 		local cfg = Config.GetZone(arg)
 		if not cfg then
@@ -484,7 +499,7 @@ local function tutorialTarget(hrp)
 		if math.abs(rel.X) < cfg.Size.X / 2 and math.abs(rel.Z) < cfg.Size.Y / 2 then
 			return nil -- уже на участке
 		end
-		return cfg.Center + Vector3.new(0, 2, 0), "Копай снег тут 👇"
+		return cfg.Center + Vector3.new(0, 2, 0), "Копай здесь"
 	end
 	return nil
 end
@@ -500,7 +515,7 @@ local function updateGuide()
 		if full then
 			local p = nearestSellPoint(hrp.Position)
 			if p then
-				targetPos, text = p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Сдай снег сюда 👇"
+				targetPos, text = p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Сдай снег"
 			end
 		else
 			targetPos, text = tutorialTarget(hrp)
@@ -546,6 +561,7 @@ TextChatService.OnIncomingMessage = function(message)
 		return nil
 	end
 	local props = Instance.new("TextChatMessageProperties")
-	props.PrefixText = string.format('<font color="#FFD45A">[%s]</font> %s', title, message.PrefixText)
+	local color = sender:GetAttribute("TitleColor") or "FFD45A"
+	props.PrefixText = string.format('<font color="#%s">[%s]</font> %s', color, title, message.PrefixText)
 	return props
 end
