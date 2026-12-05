@@ -81,6 +81,12 @@ def run(u, p, k, version, path):
 
 def main():
     args = sys.argv[1:]
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import check_glyphs
+    bad = check_glyphs.check()
+    if bad:
+        print("\n".join(bad))
+        sys.exit("Есть символы, которых может не быть в шрифтах Roblox (tools/check_glyphs.py)")
     u, p, k = env()
     version = None
     if "--version" in args:

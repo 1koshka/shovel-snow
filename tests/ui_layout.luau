@@ -109,6 +109,23 @@ local function checkTexts(where, root, frame)
 	check(where .. ": всё на экране", #outside == 0, table.concat(outside, "; "))
 end
 
+-- Что получит клик в центр кнопки: первый сверху GuiButton или Active-элемент
+local function clickTarget(btn)
+	local c = btn.AbsolutePosition + btn.AbsoluteSize / 2
+	for _, o in ipairs(StarterGui:GetGuiObjectsAtPosition(c.X, c.Y)) do
+		if o:IsA("GuiButton") or o.Active then
+			return o
+		end
+	end
+	return nil
+end
+
+local function checkClick(where, btn)
+	local got = clickTarget(btn)
+	check(where .. ": клик попадает в кнопку", got == btn,
+		got and got:GetFullName():gsub("^.-LayoutTest%.", "") or "ничего")
+end
+
 local function settle()
 	task.wait(0.15)
 end
@@ -185,6 +202,11 @@ local ok, err = pcall(function()
 			end
 		end
 
+		-- Кнопки слева
+		for _, n in ipairs({ "ShopButton", "GoalsButton", "PetsButton", "MusicToggle", "SfxToggle" }) do
+			checkClick(name .. ", " .. n, root:FindFirstChild(n))
+		end
+
 		-- Магазин, все вкладки
 		local shop = root:FindFirstChild("Shop")
 		for _, tab in ipairs({ "Tools", "Upgrades", "Zones", "Pets", "Rebirth" }) do
@@ -192,12 +214,28 @@ local ok, err = pcall(function()
 			settle()
 			checkTexts(name .. ", магазин/" .. tab, root, shop)
 		end
+		for _, b in ipairs(shop:GetDescendants()) do
+			if b:IsA("TextButton") and (b.Name == "Close" or b.Parent.Name == "Tabs") then
+				checkClick(name .. ", магазин/" .. b.Name .. " «" .. b.Text .. "»", b)
+			end
+		end
+		UI.OpenShop("Pets") -- на этой вкладке больше всего карточек
+		settle()
+		local list = shop:FindFirstChildWhichIsA("ScrollingFrame")
+		check(name .. ": список магазина прокручивается", list.ScrollingEnabled
+			and list.AbsoluteCanvasSize.Y > list.AbsoluteWindowSize.Y, tostring(list.AbsoluteCanvasSize))
 		shop.Visible = false
 
 		-- Цели
 		UI.ToggleGoals()
 		settle()
-		checkTexts(name .. ", задания", root, root:FindFirstChild("Goals"))
+		local goalsFrame = root:FindFirstChild("Goals")
+		checkTexts(name .. ", задания", root, goalsFrame)
+		for _, b in ipairs(goalsFrame:GetDescendants()) do
+			if b:IsA("TextButton") and (b.Name == "Close" or b.Parent.Name == "Tabs") then
+				checkClick(name .. ", задания/" .. b.Name .. " «" .. b.Text .. "»", b)
+			end
+		end
 
 		root:Destroy()
 	end

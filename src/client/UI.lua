@@ -124,7 +124,7 @@ function UI.Build(onShopAction, onSetting, root)
 		Parent = gui,
 	}, { corner(12), stroke(COLORS.gold, 2) })
 	label({
-		Text = "🪙",
+		Text = "💰",
 		Size = UDim2.new(0, 40, 1, 0),
 		TextSize = 26,
 		Parent = coinsBox,
@@ -257,12 +257,12 @@ function UI.Build(onShopAction, onSetting, root)
 		Position = UDim2.fromOffset(16, 286),
 		Size = UDim2.fromOffset(80, 16),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = COLORS.muted,
-		TextTransparency = 0.3,
-		TextSize = 13,
-		Font = Enum.Font.Gotham,
+		TextColor3 = COLORS.text,
+		TextSize = 14,
+		Font = Enum.Font.GothamBold,
 		Parent = gui,
 	})
+	make("UIStroke", { Thickness = 1.5, Color = Color3.fromRGB(20, 30, 50), Parent = versionLabel })
 
 	-- Уведомления
 	toastHolder = make("Frame", {
@@ -436,7 +436,7 @@ function UI.SetTutorial(step)
 		})
 		make("UITextSizeConstraint", { MaxTextSize = 17, Parent = t })
 	end
-	objective:FindFirstChild("Text").Text = string.format("🎯 Цель %d/%d: %s · 🪙 %d", step, #Config.Tutorial, cfg.Text, cfg.Reward)
+	objective:FindFirstChild("Text").Text = string.format("🎯 Цель %d/%d: %s · 💰 %d", step, #Config.Tutorial, cfg.Text, cfg.Reward)
 end
 
 function UI.CoinPopup(amount)
@@ -489,10 +489,11 @@ function UI.BuildShop()
 		Parent = shopFrame,
 	})
 	local close = make("TextButton", {
+		Name = "Close",
 		Size = UDim2.fromOffset(36, 36),
 		Position = UDim2.new(1, -46, 0, 10),
 		BackgroundColor3 = Color3.fromRGB(200, 60, 60),
-		Text = "✕",
+		Text = "X",
 		TextColor3 = COLORS.text,
 		TextSize = 20,
 		Font = Enum.Font.GothamBold,
@@ -503,6 +504,7 @@ function UI.BuildShop()
 	end)
 
 	local tabs = make("Frame", {
+		Name = "Tabs",
 		Size = UDim2.new(1, -32, 0, 36),
 		Position = UDim2.fromOffset(16, 54),
 		BackgroundTransparency = 1,
@@ -625,7 +627,7 @@ function UI.RefreshShop()
 	if currentTab == "Tools" then
 		for i, t in ipairs(Config.Tools) do
 			local owned = state.Tools[t.Id]
-			local text = owned and "Есть ✓" or ("🪙 " .. formatNumber(t.Price))
+			local text = owned and "Куплено" or ("💰 " .. formatNumber(t.Price))
 			card(i, t.Name, t.Desc, text, not owned and coins >= t.Price, function()
 				doAction("BuyTool", t.Id)
 			end)
@@ -636,7 +638,7 @@ function UI.RefreshShop()
 			local maxed = level >= u.MaxLevel
 			local cost = maxed and 0 or u.Cost(level)
 			local title = string.format("%s  (ур. %d/%d)", u.Name, level, u.MaxLevel)
-			local text = maxed and "Макс." or ("🪙 " .. formatNumber(cost))
+			local text = maxed and "Макс." or ("💰 " .. formatNumber(cost))
 			card(i, title, u.Desc, text, not maxed and coins >= cost, function()
 				doAction("BuyUpgrade", u.Id)
 			end)
@@ -655,7 +657,7 @@ function UI.RefreshShop()
 			text = "Переродиться"
 		end
 		card(1, string.format("♻ Перерождение (было: %d)", n),
-			string.format("Все монеты навсегда ×%s → ×%s. Сбросятся монеты, инструменты, улучшения и участки.",
+			string.format("Все монеты навсегда ×%s, станет ×%s. Сбросятся монеты, инструменты, улучшения и участки.",
 				tostring(now), tostring(after)),
 			text, ready, function()
 				if rebirthConfirm then
@@ -693,7 +695,7 @@ function UI.RefreshShop()
 				table.insert(parts, string.format("%s %s %d%%", Config.Rarities[p.Rarity].Icon,
 					known and p.Name or "???", c[2]))
 			end
-			card(10 + i, "🥚 " .. egg.Name, table.concat(parts, " · "), "🪙 " .. formatNumber(egg.Price),
+			card(10 + i, "🥚 " .. egg.Name, table.concat(parts, " · "), "💰 " .. formatNumber(egg.Price),
 				coins >= egg.Price, function()
 					doAction("HatchEgg", egg.Id)
 				end)
@@ -704,7 +706,7 @@ function UI.RefreshShop()
 			if n > 0 then
 				card(100 + i, string.format("%s %s ×%d", r.Icon, p.Name, n),
 					string.format("+%d%% к монетам · %s", math.floor(p.Bonus * 100 + 0.5), r.Name),
-					inBest[p.Id] and "Надет ✓" or "Есть", false, function() end)
+					inBest[p.Id] and "Надет" or "Есть", false, function() end)
 			else
 				local from = {}
 				for _, egg in ipairs(Config.Eggs) do
@@ -722,7 +724,7 @@ function UI.RefreshShop()
 		for i, z in ipairs(Config.Zones) do
 			local owned = state.Zones[z.Id]
 			local desc = string.format("Снег дороже ×%s, бонус за уборку %d", tostring(z.SnowValue), z.Bonus)
-			local text = owned and "Открыт ✓" or ("🪙 " .. formatNumber(z.Price))
+			local text = owned and "Открыт" or ("💰 " .. formatNumber(z.Price))
 			card(i, z.Name, desc, text, not owned and coins >= z.Price, function()
 				doAction("UnlockZone", z.Id)
 			end)
@@ -811,10 +813,11 @@ function UI.BuildGoals()
 		Parent = goalsFrame,
 	})
 	local close = make("TextButton", {
+		Name = "Close",
 		Size = UDim2.fromOffset(36, 36),
 		Position = UDim2.new(1, -46, 0, 10),
 		BackgroundColor3 = Color3.fromRGB(200, 60, 60),
-		Text = "✕",
+		Text = "X",
 		TextColor3 = COLORS.text,
 		TextSize = 20,
 		Font = Enum.Font.GothamBold,
@@ -825,6 +828,7 @@ function UI.BuildGoals()
 	end)
 
 	local tabs = make("Frame", {
+		Name = "Tabs",
 		Size = UDim2.new(1, -32, 0, 36),
 		Position = UDim2.fromOffset(16, 54),
 		BackgroundTransparency = 1,
@@ -910,13 +914,13 @@ function UI.RefreshGoals()
 		local streak = d.Streak or 0
 		local nextIdx = streak % #Config.DailyRewards + 1
 		local nextReward = math.floor(Config.DailyRewards[nextIdx] * Config.RewardScale(state.Zones))
-		goalsHeader.Text = string.format("🔥 Дней подряд: %d. Завтра за вход: 🪙 %s\nНовые задания через %s",
+		goalsHeader.Text = string.format("🔥 Дней подряд: %d. Завтра за вход: 💰 %s\nНовые задания через %s",
 			streak, formatNumber(nextReward), timeUntilNextDay())
 		for i, t in ipairs(d.Tasks or {}) do
 			local cfg = Config.GetTask(t.Id)
 			if cfg then
 				goalCard(i, string.format(cfg.Text, formatNumber(t.Goal)), t.Progress, t.Goal,
-					t.Done and "Готово ✓" or ("🪙 " .. formatNumber(t.Reward)), t.Done)
+					t.Done and "Готово" or ("💰 " .. formatNumber(t.Reward)), t.Done)
 			end
 		end
 		local bonus = math.floor(Config.TaskAllBonus * Config.RewardScale(state.Zones))
@@ -927,7 +931,7 @@ function UI.RefreshGoals()
 			end
 		end
 		goalCard(100, "Выполни все задания дня", doneCount, #(d.Tasks or {}),
-			d.AllDone and "Готово ✓" or ("🪙 " .. formatNumber(bonus)), d.AllDone)
+			d.AllDone and "Готово" or ("💰 " .. formatNumber(bonus)), d.AllDone)
 	else
 		goalsHeader.Text = "Награды за достижения начисляются сразу."
 		for i, a in ipairs(Config.Achievements) do
@@ -937,7 +941,7 @@ function UI.RefreshGoals()
 			local title = string.format("%s %d/%d: %s", a.Name, level, #a.Tiers,
 				string.format(a.Text, formatNumber(tier[1])))
 			goalCard(i, title, statValue(a.Stat), tier[1],
-				maxed and "Всё ✓" or ("🪙 " .. formatNumber(tier[2])), maxed)
+				maxed and "Всё" or ("💰 " .. formatNumber(tier[2])), maxed)
 		end
 	end
 end

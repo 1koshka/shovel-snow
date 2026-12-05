@@ -452,8 +452,8 @@ Config.PetSlots = 3
 Config.Rarities = {
 	Common = { Name = "Обычный", Icon = "⚪", Color = Color3.fromRGB(220, 225, 235) },
 	Rare = { Name = "Редкий", Icon = "🔵", Color = Color3.fromRGB(110, 180, 255) },
-	Epic = { Name = "Эпический", Icon = "🟣", Color = Color3.fromRGB(190, 120, 255) },
-	Legendary = { Name = "Легендарный", Icon = "🟡", Color = Color3.fromRGB(255, 205, 70) },
+	Epic = { Name = "Эпический", Icon = "💜", Color = Color3.fromRGB(190, 120, 255) },
+	Legendary = { Name = "Легендарный", Icon = "⭐", Color = Color3.fromRGB(255, 205, 70) },
 }
 
 Config.Pets = {

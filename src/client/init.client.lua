@@ -402,7 +402,7 @@ do
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.fromScale(1, 1)
 	t.Font = Enum.Font.FredokaOne
-	t.Text = "Сдай снег сюда ⬇"
+	t.Text = "Сдай снег сюда 👇"
 	t.TextColor3 = Color3.fromRGB(255, 210, 80)
 	t.TextScaled = true
 	local s = Instance.new("UIStroke")
@@ -434,14 +434,14 @@ local function tutorialTarget(hrp)
 	local kind, arg = step.Target:match("^(%w+):?(%w*)$")
 	if kind == "Sell" then
 		local p = nearestSellPoint(hrp.Position)
-		return p and p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Сдай снег сюда ⬇"
+		return p and p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Сдай снег сюда 👇"
 	elseif kind == "Shop" then
 		local p = CollectionService:GetTagged("ShopPoint")[1]
-		return p and p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Магазин ⬇"
+		return p and p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Магазин 👇"
 	elseif kind == "Gate" then
 		local folder = zonesFolder:FindFirstChild(arg)
 		local gate = folder and folder:FindFirstChild("Gate", true)
-		return gate and gate.Position + Vector3.new(0, gate.Size.Y / 2 + 0.5, 0), "Открой участок ⬇"
+		return gate and gate.Position + Vector3.new(0, gate.Size.Y / 2 + 0.5, 0), "Открой участок 👇"
 	elseif kind == "Zone" then
 		local cfg = Config.GetZone(arg)
 		if not cfg then
@@ -451,7 +451,7 @@ local function tutorialTarget(hrp)
 		if math.abs(rel.X) < cfg.Size.X / 2 and math.abs(rel.Z) < cfg.Size.Y / 2 then
 			return nil -- уже на участке
 		end
-		return cfg.Center + Vector3.new(0, 2, 0), "Копай снег тут ⬇"
+		return cfg.Center + Vector3.new(0, 2, 0), "Копай снег тут 👇"
 	end
 	return nil
 end
@@ -467,7 +467,7 @@ local function updateGuide()
 		if full then
 			local p = nearestSellPoint(hrp.Position)
 			if p then
-				targetPos, text = p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Сдай снег сюда ⬇"
+				targetPos, text = p.Position + Vector3.new(0, p.Size.Y / 2 + 0.5, 0), "Сдай снег сюда 👇"
 			end
 		else
 			targetPos, text = tutorialTarget(hrp)

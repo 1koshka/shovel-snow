@@ -452,7 +452,7 @@ local function buildPetShop(parent, pos, yaw)
 		Name = "Counter",
 		Size = Vector3.new(9, 3.2, 3),
 		CFrame = at(0, 1.6, 0),
-		Color = Color3.fromRGB(120, 160, 210),
+		Color = Color3.fromRGB(150, 95, 205),
 		Material = Enum.Material.SmoothPlastic,
 		Parent = m,
 	})
@@ -469,7 +469,7 @@ local function buildPetShop(parent, pos, yaw)
 			Name = "Pillar",
 			Size = Vector3.new(0.5, 7.5, 0.5),
 			CFrame = at(x, 3.75, 1.2),
-			Color = Color3.fromRGB(235, 240, 250),
+			Color = Color3.fromRGB(110, 60, 160),
 			Material = Enum.Material.SmoothPlastic,
 			Parent = m,
 		})
@@ -493,8 +493,8 @@ local function buildPetShop(parent, pos, yaw)
 	surfaceText(board, Enum.NormalId.Front, "ПИТОМЦЫ", Color3.fromRGB(255, 220, 255))
 	-- Яйца на прилавке (цвета яиц из Config.Eggs по порядку)
 	local eggLook = {
-		{ Color = Color3.fromRGB(245, 248, 255), Material = Enum.Material.SmoothPlastic },
-		{ Color = Color3.fromRGB(140, 210, 255), Material = Enum.Material.Ice },
+		{ Color = Color3.fromRGB(150, 200, 255), Material = Enum.Material.SmoothPlastic },
+		{ Color = Color3.fromRGB(60, 220, 230), Material = Enum.Material.Glass },
 		{ Color = Color3.fromRGB(255, 200, 80), Material = Enum.Material.Neon },
 	}
 	for i, x in ipairs({ -2.8, 0, 2.8 }) do
@@ -696,7 +696,7 @@ function WorldBuilder.Build()
 
 	-- Хаб
 	buildShop(map, Vector3.new(-20, 0, 6))
-	buildPetShop(map, Vector3.new(-24, 0, 44), math.rad(-90))
+	buildPetShop(map, Vector3.new(-24, 0, 38), math.rad(-90))
 	buildTruck(map, Vector3.new(20, 0, 6), math.rad(180))
 
 	for _, x in ipairs({ -230, -200, -170, -140, -110, -80, -50, -20, 20, 50, 80, 110, 140, 170, 200, 230 }) do
