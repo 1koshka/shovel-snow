@@ -1,0 +1,115 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden;background:#9cc4ea}#wrap{position:relative}canvas{display:block}</style></head><body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Примерный просмотр мира, выгруженного export.py. Параметры:
+//   ?w=1280&h=720&cam=x,y,z&look=x,y,z&fov=60   или  ?top=1&size=600
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const W = +q.get('w') || 1280, H = +q.get('h') || 720;
+const v3 = (s, d) => (s || d).split(',').map(Number);
+const data = await (await fetch('world.json')).json();
+const wrap = document.getElementById('wrap'); wrap.style.width = W + 'px'; wrap.style.height = H + 'px';
+const renderer = new THREE.WebGLRenderer({canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true});
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xa9c9ea);
+scene.fog = new THREE.Fog(0xcddcf0, 120, 520);
+scene.add(new THREE.HemisphereLight(0xe8f1ff, 0x8f9fb8, 1.3));
+const look = new THREE.Vector3(...v3(q.get('look'), '0,0,0'));
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+sun.position.copy(look).add(new THREE.Vector3(-120, 160, 90)); sun.target.position.copy(look); scene.add(sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+const sh = +q.get('shadow') || 160;
+Object.assign(sun.shadow.camera, {left: -sh, right: sh, top: sh, bottom: -sh, near: 1, far: 600});
+sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.05; scene.add(sun);
+
+// Неяркий шум, чтобы материалы не были плоской заливкой
+function noiseTex(scale, amp) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const img = g.createImageData(128, 128);
+  for (let i = 0; i < img.data.length; i += 4) { const v = 255 - Math.random() * amp; img.data[i] = img.data[i+1] = img.data[i+2] = v; img.data[i+3] = 255; }
+  g.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(scale, scale); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const tex = {Snow: noiseTex(2, 18), Wood: noiseTex(1, 40), WoodPlanks: noiseTex(1, 45), Brick: noiseTex(1, 50), Slate: noiseTex(1, 45),
+  Concrete: noiseTex(2, 35), Asphalt: noiseTex(3, 60), Cobblestone: noiseTex(2, 70), Grass: noiseTex(2, 60), Ice: null};
+const matCache = new Map();
+function material(hex, mname, transp) {
+  const key = hex + mname + transp; if (matCache.has(key)) return matCache.get(key);
+  const o = {color: new THREE.Color('#' + hex), roughness: 0.8, metalness: 0};
+  if (mname === 'Neon') { o.emissive = o.color.clone(); o.emissiveIntensity = 1.2; }
+  if (mname === 'Metal' || mname === 'DiamondPlate' || mname === 'CorrodedMetal') { o.metalness = 0.5; o.roughness = 0.45; }
+  if (mname === 'Glass' || mname === 'Ice') { o.roughness = 0.15; }
+  if (mname === 'SmoothPlastic') o.roughness = 0.5;
+  if (mname === 'Snow') o.roughness = 1;
+  if (tex[mname]) o.map = tex[mname];
+  if (transp > 0) { o.transparent = true; o.opacity = 1 - transp; o.depthWrite = transp < 0.5; }
+  const m = new THREE.MeshStandardMaterial(o); matCache.set(key, m); return m;
+}
+const box = new THREE.BoxGeometry(1, 1, 1);
+const ball = new THREE.SphereGeometry(0.5, 24, 16);
+const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 24); cyl.rotateZ(-Math.PI / 2);
+const wedge = (() => { // Roblox: полная высота сзади (+Z), склон к -Z
+  const g = new THREE.BufferGeometry();
+  const p = [[-.5,-.5,-.5],[.5,-.5,-.5],[-.5,-.5,.5],[.5,-.5,.5],[-.5,.5,.5],[.5,.5,.5]];
+  const f = [[0,2,1],[1,2,3],[2,4,3],[3,4,5],[0,4,2],[1,3,5],[0,1,4],[1,5,4]];
+  const pos = []; f.forEach(t => t.forEach(i => pos.push(...p[i])));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; })();
+const geos = [box, ball, cyl, wedge, wedge];
+// Меши декора из props.glb: обратно в координаты Roblox, центр в 0, размер 1×1×1
+const meshGeo = {};
+try {
+  const gl = await new GLTFLoader().loadAsync('../meshes/props.glb');
+  gl.scene.traverse(o => { if (o.isMesh) {
+    const g = o.geometry.clone(); g.scale(-1, 1, 1);
+    const idx = g.index; if (!idx) { const pos = g.attributes.position; const nrm = g.attributes.normal;
+      for (let k = 0; k < pos.count; k += 3) { for (const at of [pos, nrm]) { const a = [at.getX(k+1), at.getY(k+1), at.getZ(k+1)];
+        at.setXYZ(k+1, at.getX(k+2), at.getY(k+2), at.getZ(k+2)); at.setXYZ(k+2, ...a); } } }
+    g.computeBoundingBox(); const bb = g.boundingBox, c = new THREE.Vector3(), sz = new THREE.Vector3();
+    bb.getCenter(c); bb.getSize(sz); g.translate(-c.x, -c.y, -c.z); g.scale(1 / sz.x, 1 / sz.y, 1 / sz.z);
+    meshGeo[o.name] = g; } });
+} catch (e) { console.log('no props', e); }
+const m4 = new THREE.Matrix4();
+for (const d of data.parts) {
+  const [shape, sx, sy, sz, x, y, z, a, b, c, e, f, g, h, i, j, hex, mi, tr, meshName] = d;
+  const mname = data.materials[mi];
+  const geo = shape === 5 ? meshGeo[meshName] : geos[shape];
+  if (!geo) continue;
+  const mesh = new THREE.Mesh(geo, material(hex, mname, tr));
+  m4.set(a, b, c, x, e, f, g, y, h, i, j, z, 0, 0, 0, 1);
+  mesh.matrixAutoUpdate = false;
+  mesh.matrix.copy(m4).multiply(new THREE.Matrix4().makeScale(sx, sy, sz));
+  mesh.castShadow = tr < 0.5 && mname !== 'Neon'; mesh.receiveShadow = true;
+  scene.add(mesh);
+  if (mname === 'Neon' && sx < 3 && sy < 3) { const l = new THREE.PointLight(0xffd9a0, 3, 14, 2); l.position.set(x, y, z); scene.add(l); }
+}
+// Рельеф: сетка высот
+if (data.terrain && data.terrain.h) {
+  const {step, half, oz, h} = data.terrain; const n = Math.round(half * 2 / step) + 1;
+  const geo = new THREE.PlaneGeometry(half * 2, half * 2, n - 1, n - 1); geo.rotateX(-Math.PI / 2);
+  const pa = geo.attributes.position;
+  for (let k = 0; k < pa.count; k++) {
+    const ix = Math.round((pa.getX(k) + half) / step), iz = Math.round((pa.getZ(k) + half) / step);
+    pa.setY(k, h[iz * n + ix]);
+  }
+  geo.computeVertexNormals();
+  const t = new THREE.Mesh(geo, material('eef3fc', 'Snow', 0)); t.receiveShadow = true;
+  t.position.set(0, 0, oz); scene.add(t);
+}
+let camera;
+if (q.get('top')) {
+  const s = (+q.get('size') || 600) / 2, asp = W / H;
+  camera = new THREE.OrthographicCamera(-s * asp, s * asp, s, -s, 1, 1000);
+  camera.position.set(look.x, 400, look.z + 0.01); camera.up.set(0, 0, -1); camera.lookAt(look);
+} else {
+  camera = new THREE.PerspectiveCamera(+q.get('fov') || 60, W / H, 0.5, 1500);
+  camera.position.set(...v3(q.get('cam'), '0,40,80')); camera.lookAt(look);
+}
+renderer.render(scene, camera);
+window.DONE = true;
+</script></body></html>

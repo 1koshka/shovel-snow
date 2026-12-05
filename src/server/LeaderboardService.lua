@@ -145,6 +145,23 @@ local function buildBoard(parent, kind, title, subtitle, pos, facing)
 		Material = Enum.Material.Wood,
 		Parent = model,
 	})
+	newPart({
+		Name = "Cap",
+		Size = Vector3.new(12.4, 0.4, 1.6),
+		CFrame = cf * CFrame.new(0, 11.5, 0.2),
+		Color = Color3.fromRGB(90, 60, 40),
+		Material = Enum.Material.Wood,
+		Parent = model,
+	})
+	newPart({
+		Name = "CapSnow",
+		Size = Vector3.new(12, 0.45, 1.4),
+		CFrame = cf * CFrame.new(0.1, 11.9, 0.2),
+		Color = Color3.fromRGB(244, 248, 255),
+		Material = Enum.Material.Snow,
+		CanCollide = false,
+		Parent = model,
+	})
 	for _, x in ipairs({ -4.5, 4.5 }) do
 		newPart({
 			Name = "Leg",

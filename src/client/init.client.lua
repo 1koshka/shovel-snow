@@ -47,7 +47,7 @@ local function applyZoneLocks()
 				if p:IsA("BasePart") then
 					-- Локальное изменение: для этого игрока стена исчезает
 					p.CanCollide = not unlocked
-					p.Transparency = unlocked and 1 or 0.55
+					p.Transparency = unlocked and 1 or (p:GetAttribute("LockedT") or 0.55)
 				elseif p:IsA("ProximityPrompt") then
 					p.Enabled = not unlocked
 				end

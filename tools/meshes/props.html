@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}#wrap{width:1400px;height:700px}</style></head><body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Просмотр props.glb с цветами, как в игре (тыльные грани не рисуются — проверка порядка вершин)
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const r = new THREE.WebGLRenderer({canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true});
+r.setSize(1400, 700); r.shadowMap.enabled = true; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping;
+const s = new THREE.Scene(); s.background = new THREE.Color(0xa9c9ea);
+s.add(new THREE.HemisphereLight(0xe8f1ff, 0x8f9fb8, 1.3));
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.4); sun.position.set(-30, 50, 30); sun.castShadow = true;
+Object.assign(sun.shadow.camera, {left: -60, right: 60, top: 40, bottom: -40}); sun.shadow.mapSize.set(2048, 2048); s.add(sun);
+const g = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({color: 0xf2f6fd})); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; s.add(g);
+const COLORS = {Needles: 0x2f6b4a, Snow: 0xf4f8ff, Trunk: 0x6b4a32, Stone: 0x7d8590, Leaves: 0x3d6e3a};
+const gl = await new GLTFLoader().loadAsync('props.glb');
+const groups = {};
+gl.scene.traverse(o => { if (o.isMesh) { const [m, p] = o.name.split('_'); (groups[m] ||= []).push([p, o]); } });
+let x = -48;
+for (const [name, parts] of Object.entries(groups)) {
+  const grp = new THREE.Group(); grp.scale.x = -1; // обратно в координаты Roblox
+  for (const [p, o] of parts) {
+    const m = new THREE.Mesh(o.geometry, new THREE.MeshStandardMaterial({color: COLORS[p] || 0xff00ff, roughness: 0.9, flatShading: false}));
+    m.castShadow = m.receiveShadow = true; grp.add(m);
+  }
+  const w = name.startsWith('Drift') ? 14 : name.startsWith('Pine') ? 11 : 7;
+  x += w / 2; grp.position.set(x, 0, name.startsWith('Drift') ? 12 : 0); x += w / 2;
+  s.add(grp);
+}
+const cam = new THREE.PerspectiveCamera(40, 2, 1, 500); cam.position.set(0, 22, 62); cam.lookAt(0, 6, 0);
+r.render(s, cam); window.DONE = true;
+</script></body></html>

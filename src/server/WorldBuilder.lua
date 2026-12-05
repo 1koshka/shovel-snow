@@ -6,13 +6,16 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
+local Props = require(script.Parent.Props)
+local Decor = require(script.Parent.Decor)
 
 local WorldBuilder = {}
 
 local GROUND_TOP = 0.05 -- верх площадок участков, на нём лежит снег
 
 local function part(props)
-	local p = Instance.new("Part")
+	local p = Instance.new(props.ClassName or "Part")
+	props.ClassName = nil
 	p.Anchored = true
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
@@ -100,257 +103,109 @@ local function buildLighting()
 	bloom.Size = 24
 	bloom.Threshold = 1.6
 	bloom.Parent = Lighting
+
+	local rays = Instance.new("SunRaysEffect")
+	rays.Intensity = 0.03
+	rays.Spread = 0.55
+	rays.Parent = Lighting
+	pcall(function()
+		Lighting.ShadowSoftness = 0.3
+	end)
+	-- солнце пониже: длинные мягкие тени, тёплый свет
+	Lighting.GeographicLatitude = 52
 end
 
 ---------------------------------------------------------------------------
 -- Декор
 ---------------------------------------------------------------------------
-local function buildPine(parent, pos, scale)
-	local m = model("Pine", parent)
-	scale = scale or 1
-	part({
-		Name = "Trunk",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(4 * scale, 1.2 * scale, 1.2 * scale),
-		CFrame = CFrame.new(pos + Vector3.new(0, 2 * scale, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(90, 60, 40),
-		Material = Enum.Material.Wood,
-		Parent = m,
-	})
-	-- Ярусы хвои: квадратные блоки, повёрнутые через один, сверху шапка снега.
-	local tiers = 4
-	for i = 1, tiers do
-		local w = (7 - i * 1.3) * scale
-		local h = 2.2 * scale
-		local y = (3 + (i - 1) * 2) * scale
-		local rot = CFrame.Angles(0, math.rad(i % 2 == 0 and 45 or 0), 0)
-		part({
-			Name = "Needles",
-			Size = Vector3.new(w, h, w),
-			CFrame = CFrame.new(pos + Vector3.new(0, y + h / 2, 0)) * rot,
-			Color = Color3.fromRGB(40, 85, 60),
-			Material = Enum.Material.Grass,
-			Parent = m,
-		})
-		part({
-			Name = "SnowCap",
-			Size = Vector3.new(w * 0.92, 0.45 * scale, w * 0.92),
-			CFrame = CFrame.new(pos + Vector3.new(0, y + h + 0.2 * scale, 0)) * rot,
-			Color = Color3.fromRGB(245, 248, 255),
-			Material = Enum.Material.Snow,
-			Parent = m,
-		})
-	end
-	return m
-end
-
-local function buildHouse(parent, pos, size, wallColor, roofColor, facing)
-	-- facing: угол поворота по Y (радианы), дверь смотрит в -Z локально
-	local m = model("House", parent)
-	local base = CFrame.new(pos) * CFrame.Angles(0, facing or 0, 0)
-	local w, h, d = size.X, size.Y, size.Z
-
-	part({
-		Name = "Walls",
-		Size = Vector3.new(w, h, d),
-		CFrame = base * CFrame.new(0, h / 2, 0),
-		Color = wallColor,
-		Material = Enum.Material.WoodPlanks,
-		Parent = m,
-	})
-	-- Двускатная крыша из двух клиньев
-	local roofH = h * 0.6
-	for _, side in ipairs({ -1, 1 }) do
-		part({
-			Name = "Roof",
-			Shape = Enum.PartType.Wedge,
-			Size = Vector3.new(d + 2, roofH, w / 2 + 1),
-			CFrame = base
-				* CFrame.new(side * (w / 4 + 0.5), h + roofH / 2, 0)
-				* CFrame.Angles(0, math.rad(-side * 90), 0),
-			Color = roofColor,
-			Material = Enum.Material.Slate,
-			Parent = m,
-		})
-	end
-	-- Дверь
-	part({
-		Name = "Door",
-		Size = Vector3.new(3, 6, 0.3),
-		CFrame = base * CFrame.new(0, 3, -d / 2 - 0.1),
-		Color = Color3.fromRGB(110, 60, 40),
-		Material = Enum.Material.Wood,
-		Parent = m,
-	})
-	-- Окна со светом
-	for _, x in ipairs({ -w / 3, w / 3 }) do
-		local win = part({
-			Name = "Window",
-			Size = Vector3.new(3, 3, 0.3),
-			CFrame = base * CFrame.new(x, h * 0.55, -d / 2 - 0.1),
-			Color = Color3.fromRGB(255, 215, 140),
-			Material = Enum.Material.Neon,
-			Parent = m,
-		})
-		local light = Instance.new("SurfaceLight")
-		light.Face = Enum.NormalId.Front
-		light.Brightness = 1.5
-		light.Range = 10
-		light.Color = Color3.fromRGB(255, 210, 150)
-		light.Parent = win
-	end
-	-- Труба
-	part({
-		Name = "Chimney",
-		Size = Vector3.new(2, 4, 2),
-		CFrame = base * CFrame.new(w / 4, h + roofH * 0.7, d / 4),
-		Color = Color3.fromRGB(120, 70, 60),
-		Material = Enum.Material.Brick,
-		Parent = m,
-	})
-	return m
-end
-
-local function buildLamp(parent, pos)
-	local m = model("Lamp", parent)
-	part({
-		Name = "Pole",
-		Size = Vector3.new(0.5, 10, 0.5),
-		CFrame = CFrame.new(pos + Vector3.new(0, 5, 0)),
-		Color = Color3.fromRGB(40, 40, 45),
-		Material = Enum.Material.Metal,
-		Parent = m,
-	})
-	local bulb = part({
-		Name = "Bulb",
-		Size = Vector3.new(1.4, 1.4, 1.4),
-		Shape = Enum.PartType.Ball,
-		CFrame = CFrame.new(pos + Vector3.new(0, 10.4, 0)),
-		Color = Color3.fromRGB(255, 225, 170),
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-		Parent = m,
-	})
-	local light = Instance.new("PointLight")
-	light.Range = 18
-	light.Brightness = 1.2
-	light.Color = Color3.fromRGB(255, 215, 160)
-	light.Parent = bulb
-	return m
-end
-
-local function buildFence(parent, a, b)
-	local m = model("Fence", parent)
-	local dir = b - a
-	local len = dir.Magnitude
-	local cf = CFrame.lookAt(a + dir / 2, b)
-	for _, y in ipairs({ 1.2, 2.6 }) do
-		part({
-			Name = "Rail",
-			Size = Vector3.new(0.3, 0.3, len),
-			CFrame = cf + Vector3.new(0, y, 0),
-			Color = Color3.fromRGB(120, 85, 60),
-			Material = Enum.Material.Wood,
-			Parent = m,
-		})
-	end
-	local posts = math.max(2, math.floor(len / 4) + 1)
-	for i = 0, posts - 1 do
-		local p = a + dir * (i / (posts - 1))
-		part({
-			Name = "Post",
-			Size = Vector3.new(0.5, 3.4, 0.5),
-			CFrame = CFrame.new(p + Vector3.new(0, 1.7, 0)),
-			Color = Color3.fromRGB(110, 75, 50),
-			Material = Enum.Material.Wood,
-			Parent = m,
-		})
-		part({
-			Name = "PostSnow",
-			Size = Vector3.new(0.6, 0.25, 0.6),
-			CFrame = CFrame.new(p + Vector3.new(0, 3.5, 0)),
-			Color = Color3.fromRGB(245, 248, 255),
-			Material = Enum.Material.Snow,
-			CanCollide = false,
-			Parent = m,
-		})
-	end
-	return m
-end
-
 local function buildTruck(parent, pos, facing)
 	local m = model("SnowTruck", parent)
 	local base = CFrame.new(pos) * CFrame.Angles(0, facing or 0, 0)
-	local orange = Color3.fromRGB(235, 120, 30)
-	-- Кузов (сюда сдают снег)
-	local bed = part({
-		Name = "Bed",
-		Size = Vector3.new(7, 4, 10),
-		CFrame = base * CFrame.new(0, 3.5, 2),
-		Color = orange,
-		Material = Enum.Material.Metal,
-		Parent = m,
-	})
-	part({
-		Name = "BedSnow",
-		Size = Vector3.new(6.4, 1.2, 9.4),
-		CFrame = base * CFrame.new(0, 5.8, 2),
-		Color = Color3.fromRGB(245, 248, 255),
-		Material = Enum.Material.Snow,
-		Parent = m,
-	})
-	-- Кабина
-	part({
-		Name = "Cab",
-		Size = Vector3.new(7, 5, 4),
-		CFrame = base * CFrame.new(0, 4, -5.5),
-		Color = orange,
-		Material = Enum.Material.Metal,
-		Parent = m,
-	})
-	part({
-		Name = "Windshield",
-		Size = Vector3.new(6, 2, 0.2),
-		CFrame = base * CFrame.new(0, 5.2, -7.55),
-		Color = Color3.fromRGB(150, 190, 220),
-		Material = Enum.Material.Glass,
-		Transparency = 0.3,
-		Parent = m,
-	})
-	-- Отвал
-	part({
-		Name = "Plow",
-		Size = Vector3.new(9, 2.5, 0.6),
-		CFrame = base * CFrame.new(0, 1.4, -8.6) * CFrame.Angles(math.rad(-15), 0, 0),
-		Color = Color3.fromRGB(240, 200, 40),
-		Material = Enum.Material.Metal,
-		Parent = m,
-	})
-	for _, z in ipairs({ -5, 4 }) do
-		for _, x in ipairs({ -3.6, 3.6 }) do
-			part({
-				Name = "Wheel",
-				Shape = Enum.PartType.Cylinder,
-				Size = Vector3.new(1, 3, 3),
-				CFrame = base * CFrame.new(x, 1.5, z),
-				Color = Color3.fromRGB(30, 30, 30),
-				Material = Enum.Material.Rubber,
-				Parent = m,
-			})
+	local function at(x, y, z)
+		return base * CFrame.new(x, y, z)
+	end
+	local orange = Color3.fromRGB(236, 118, 32)
+	local deep = Color3.fromRGB(196, 92, 24)
+	local dark = Color3.fromRGB(46, 48, 54)
+	local snow = Color3.fromRGB(244, 248, 255)
+	local function p(name, size, cf, color, mat, extra)
+		local props = { Name = name, Size = size, CFrame = cf, Color = color, Material = mat or Enum.Material.Metal, Parent = m }
+		for k, v in pairs(extra or {}) do
+			props[k] = v
+		end
+		return part(props)
+	end
+	p("Chassis", Vector3.new(5.6, 0.8, 16.4), at(0, 2.1, -0.2), dark)
+	-- Кузов-самосвал (сюда сдают снег)
+	local bed = p("Bed", Vector3.new(7, 3.4, 10), at(0, 4.2, 2.2), orange)
+	p("BedRim", Vector3.new(7.3, 0.35, 10.3), at(0, 6.05, 2.2), deep)
+	for i = 0, 4 do
+		for _, sx in ipairs({ -1, 1 }) do
+			p("BedRib", Vector3.new(0.25, 3.4, 0.4), at(sx * 3.55, 4.2, -2.2 + i * 2.2), deep)
 		end
 	end
-	local beacon = part({
-		Name = "Beacon",
-		Size = Vector3.new(1, 0.6, 1),
-		CFrame = base * CFrame.new(0, 6.8, -5.5),
-		Color = Color3.fromRGB(255, 170, 40),
-		Material = Enum.Material.Neon,
-		Parent = m,
-	})
+	if not Props.Place("DriftB", m, at(0, 5.6, 2.2) * CFrame.Angles(0, math.rad(90), 0), Vector3.new(1.05, 1.1, 1.3)) then
+		p("BedSnow", Vector3.new(6.4, 1.2, 9.4), at(0, 6.2, 2.2), snow, Enum.Material.Snow)
+	end
+	-- Кабина
+	p("Cab", Vector3.new(7, 3.2, 4.4), at(0, 4.1, -5.6), orange)
+	p("CabTop", Vector3.new(6.6, 2.6, 3.6), at(0, 7.0, -5.3), orange)
+	p("CabRoof", Vector3.new(6.9, 0.3, 3.9), at(0, 8.45, -5.3), deep)
+	p("RoofSnow", Vector3.new(6.2, 0.4, 3.3), at(0.1, 8.75, -5.2), snow, Enum.Material.Snow, { CanCollide = false })
+	local glass = Color3.fromRGB(120, 160, 196)
+	p("Windshield", Vector3.new(5.8, 1.9, 0.15), at(0, 7.1, -7.12), glass, Enum.Material.Glass, { Transparency = 0.15 })
+	for _, sx in ipairs({ -1, 1 }) do
+		p("SideWindow", Vector3.new(0.15, 1.7, 2.4), at(sx * 3.32, 7.1, -5.6), glass, Enum.Material.Glass, { Transparency = 0.15 })
+		p("Mirror", Vector3.new(0.25, 0.9, 0.5), at(sx * 3.9, 7.0, -6.7), dark)
+		p("Headlight", Vector3.new(1.1, 0.8, 0.2), at(sx * 2.55, 4.4, -7.86), Color3.fromRGB(255, 244, 210), Enum.Material.Neon,
+			{ CanCollide = false })
+		p("Step", Vector3.new(0.6, 0.25, 1.4), at(sx * 3.75, 2.8, -5.2), dark)
+	end
+	p("Grille", Vector3.new(3.6, 1.8, 0.2), at(0, 4.2, -7.84), dark)
+	for i = 0, 3 do
+		p("GrilleBar", Vector3.new(3.4, 0.15, 0.1), at(0, 3.6 + i * 0.4, -7.96), Color3.fromRGB(150, 154, 162), Enum.Material.Metal,
+			{ CanCollide = false })
+	end
+	p("Bumper", Vector3.new(7.4, 0.7, 0.6), at(0, 2.5, -8.0), Color3.fromRGB(120, 124, 132))
+	-- Выхлопная труба
+	p("Exhaust", Vector3.new(0.5, 5.2, 0.5), at(3.0, 6.3, -3.2), Color3.fromRGB(170, 174, 182), Enum.Material.Metal)
+	-- Мигалка на крыше
+	p("LightBar", Vector3.new(4.4, 0.35, 0.8), at(0, 8.95, -4.6), dark)
+	local beacon
+	for _, sx in ipairs({ -1, 1 }) do
+		beacon = p("Beacon", Vector3.new(1.2, 0.5, 0.7), at(sx * 1.5, 9.3, -4.6), Color3.fromRGB(255, 170, 40), Enum.Material.Neon,
+			{ CanCollide = false })
+	end
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 170, 40)
 	light.Range = 12
 	light.Parent = beacon
+	-- Колёса: шина, диск, крыло
+	for _, z in ipairs({ -5.2, 3.0, 5.6 }) do
+		for _, sx in ipairs({ -1, 1 }) do
+			p("Wheel", Vector3.new(1.2, 3.2, 3.2), at(sx * 3.3, 1.6, z), Color3.fromRGB(28, 28, 30), Enum.Material.Rubber,
+				{ Shape = Enum.PartType.Cylinder })
+			p("Hub", Vector3.new(1.3, 1.5, 1.5), at(sx * 3.32, 1.6, z), Color3.fromRGB(176, 180, 188), Enum.Material.Metal,
+				{ Shape = Enum.PartType.Cylinder, CanCollide = false })
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		p("Fender", Vector3.new(1.5, 0.35, 4), at(sx * 3.3, 3.4, -5.2), dark)
+	end
+	-- Отвал: изогнутый из трёх полос, на рамах к бамперу
+	local yellow = Color3.fromRGB(242, 196, 40)
+	for i, a in ipairs({ -28, -8, 14 }) do
+		p("Plow", Vector3.new(9.6, 1.0, 0.4), at(0, 0.7 + (i - 1) * 0.95, -9.4 + (i - 1) * 0.05 - (i == 3 and 0.25 or 0))
+			* CFrame.Angles(math.rad(a), 0, 0), yellow)
+	end
+	for _, sx in ipairs({ -1.8, 1.8 }) do
+		p("PlowArm", Vector3.new(0.4, 0.4, 1.6), at(sx, 2.0, -8.6), dark, Enum.Material.Metal, { CanCollide = false })
+	end
+	for i = 0, 4 do
+		p("PlowStripe", Vector3.new(0.5, 0.95, 0.1), at(-3.8 + i * 1.9, 1.65, -9.65) * CFrame.Angles(math.rad(-8), 0, math.rad(30)),
+			dark, Enum.Material.SmoothPlastic, { CanCollide = false })
+	end
+	Props.Place("DriftB", m, at(0, 0, -11.2), Vector3.new(0.9, 0.6, 0.45))
 
 	surfaceText(bed, Enum.NormalId.Right, "СНЕГ СЮДА", Color3.new(1, 1, 1))
 	surfaceText(bed, Enum.NormalId.Left, "СНЕГ СЮДА", Color3.new(1, 1, 1))
@@ -363,22 +218,34 @@ end
 
 local function buildDumpster(parent, pos)
 	local m = model("SnowBin", parent)
+	local green = Color3.fromRGB(46, 118, 78)
+	local dark = Color3.fromRGB(34, 74, 52)
 	local bin = part({
 		Name = "Bin",
 		Size = Vector3.new(5, 3, 3.5),
-		CFrame = CFrame.new(pos + Vector3.new(0, 1.5, 0)),
-		Color = Color3.fromRGB(50, 120, 80),
+		CFrame = CFrame.new(pos + Vector3.new(0, 1.9, 0)),
+		Color = green,
 		Material = Enum.Material.Metal,
 		Parent = m,
 	})
-	part({
-		Name = "Snow",
-		Size = Vector3.new(4.6, 0.6, 3.1),
-		CFrame = CFrame.new(pos + Vector3.new(0, 3.2, 0)),
-		Color = Color3.fromRGB(245, 248, 255),
-		Material = Enum.Material.Snow,
-		Parent = m,
-	})
+	part({ Name = "Rim", Size = Vector3.new(5.3, 0.3, 3.8), CFrame = CFrame.new(pos + Vector3.new(0, 3.45, 0)), Color = dark,
+		Material = Enum.Material.Metal, Parent = m })
+	-- открытая крышка откинута назад
+	part({ Name = "Lid", Size = Vector3.new(5.2, 0.2, 3.6), CFrame = CFrame.new(pos + Vector3.new(0, 4.4, 2.6))
+		* CFrame.Angles(math.rad(70), 0, 0), Color = dark, Material = Enum.Material.Metal, CanCollide = false, Parent = m })
+	for _, x in ipairs({ -2, 2 }) do
+		for _, z in ipairs({ -1.3, 1.3 }) do
+			part({ Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.35, 0.8, 0.8),
+				CFrame = CFrame.new(pos + Vector3.new(x, 0.4, z)), Color = Color3.fromRGB(30, 30, 32), Material = Enum.Material.Rubber,
+				CanCollide = false, Parent = m })
+		end
+		part({ Name = "Handle", Size = Vector3.new(0.25, 0.25, 1.6), CFrame = CFrame.new(pos + Vector3.new(x * 1.37, 2.8, 0)),
+			Color = dark, Material = Enum.Material.Metal, CanCollide = false, Parent = m })
+	end
+	if not Props.Place("DriftB", m, CFrame.new(pos + Vector3.new(0, 3.0, 0)), Vector3.new(0.5, 0.5, 0.62)) then
+		part({ Name = "Pile", Size = Vector3.new(4.6, 0.6, 3.1), CFrame = CFrame.new(pos + Vector3.new(0, 3.6, 0)),
+			Color = Color3.fromRGB(245, 248, 255), Material = Enum.Material.Snow, Parent = m })
+	end
 	surfaceText(bin, Enum.NormalId.Front, "СНЕГ", Color3.new(1, 1, 1))
 	surfaceText(bin, Enum.NormalId.Back, "СНЕГ", Color3.new(1, 1, 1))
 	prompt(bin, "Сдать снег", "Контейнер для снега")
@@ -473,56 +340,92 @@ local function buildSnowman(parent, pos, yaw)
 	return m
 end
 
-local function buildShop(parent, pos)
-	local m = model("Shop", parent)
-	local wood = Color3.fromRGB(150, 100, 65)
-	local counter = part({
-		Name = "Counter",
-		Size = Vector3.new(10, 3.5, 3),
-		CFrame = CFrame.new(pos + Vector3.new(0, 1.75, 0)),
-		Color = wood,
-		Material = Enum.Material.WoodPlanks,
-		Parent = m,
-	})
-	for _, x in ipairs({ -4.6, 4.6 }) do
-		part({
-			Name = "Pillar",
-			Size = Vector3.new(0.6, 8, 0.6),
-			CFrame = CFrame.new(pos + Vector3.new(x, 4, 1.2)),
-			Color = wood,
-			Material = Enum.Material.Wood,
-			Parent = m,
-		})
+-- Деревянный ларёк: прилавок (Counter — точка взаимодействия), задняя стенка,
+-- крыша со снегом, полосатый навес, вывеска, гирлянда. Перед смотрит в -Z (base).
+local function stall(parent, name, base, W, stripeA, stripeB, title, titleColor)
+	local m = model(name, parent)
+	local function at(x, y, z)
+		return base * CFrame.new(x, y, z)
 	end
-	part({
-		Name = "Awning",
-		Size = Vector3.new(11, 0.4, 5),
-		CFrame = CFrame.new(pos + Vector3.new(0, 8.2, 0.2)) * CFrame.Angles(math.rad(-12), 0, 0),
-		Color = Color3.fromRGB(200, 50, 50),
-		Material = Enum.Material.Fabric,
-		Parent = m,
-	})
-	local board = part({
-		Name = "Board",
-		Size = Vector3.new(8, 2, 0.3),
-		CFrame = CFrame.new(pos + Vector3.new(0, 9.6, -1.6)),
-		Color = Color3.fromRGB(60, 40, 30),
-		Material = Enum.Material.Wood,
-		Parent = m,
-	})
-	surfaceText(board, Enum.NormalId.Front, "ИНСТРУМЕНТЫ", Color3.fromRGB(255, 230, 160))
-	-- Лопаты на витрине
-	for i, x in ipairs({ -3, 0, 3 }) do
-		part({
-			Name = "DisplayShaft",
-			Size = Vector3.new(0.25, 4, 0.25),
-			CFrame = CFrame.new(pos + Vector3.new(x, 5.5, 1.6)) * CFrame.Angles(0, 0, math.rad(10 - i * 5)),
-			Color = Color3.fromRGB(130, 90, 55),
-			Material = Enum.Material.Wood,
-			CanCollide = false,
-			Parent = m,
-		})
+	local wood = Color3.fromRGB(150, 104, 68)
+	local dark = Color3.fromRGB(104, 70, 46)
+	part({ Name = "Floor", Size = Vector3.new(W + 1, 0.4, 5.4), CFrame = at(0, 0.2, 1.2), Color = dark,
+		Material = Enum.Material.WoodPlanks, Parent = m })
+	local counter = part({ Name = "Counter", Size = Vector3.new(W, 3.5, 2.2), CFrame = at(0, 1.75, 0), Color = wood,
+		Material = Enum.Material.WoodPlanks, Parent = m })
+	part({ Name = "CounterTop", Size = Vector3.new(W + 0.5, 0.3, 2.6), CFrame = at(0, 3.62, -0.1), Color = dark,
+		Material = Enum.Material.Wood, Parent = m })
+	part({ Name = "BackWall", Size = Vector3.new(W, 8.6, 0.4), CFrame = at(0, 4.3, 3.6), Color = wood,
+		Material = Enum.Material.WoodPlanks, Parent = m })
+	for _, sx in ipairs({ -1, 1 }) do
+		part({ Name = "SideWall", Size = Vector3.new(0.4, 5, 3.8), CFrame = at(sx * W / 2, 2.5, 1.7), Color = wood,
+			Material = Enum.Material.WoodPlanks, Parent = m })
+		part({ Name = "Post", Size = Vector3.new(0.6, 9, 0.6), CFrame = at(sx * (W / 2 - 0.1), 4.5, -1.0), Color = dark,
+			Material = Enum.Material.Wood, Parent = m })
+		part({ Name = "Post", Size = Vector3.new(0.6, 9.8, 0.6), CFrame = at(sx * (W / 2 - 0.1), 4.9, 3.6), Color = dark,
+			Material = Enum.Material.Wood, Parent = m })
 	end
+	-- крыша: выше сзади, снег сверху
+	local roof = at(0, 9.6, 1.3) * CFrame.Angles(math.rad(10), 0, 0)
+	part({ Name = "Roof", Size = Vector3.new(W + 1.6, 0.4, 6.4), CFrame = roof, Color = dark, Material = Enum.Material.WoodPlanks,
+		Parent = m })
+	part({ Name = "RoofSnow", Size = Vector3.new(W + 1.2, 0.6, 6), CFrame = roof * CFrame.new(0.1, 0.45, 0.05),
+		Color = Color3.fromRGB(244, 248, 255), Material = Enum.Material.Snow, CanCollide = false, Parent = m })
+	-- полосатый навес с фестонами
+	local n = math.floor(W + 1)
+	local slat = (W + 1) / n
+	for i = 1, n do
+		local x = -(W + 1) / 2 + (i - 0.5) * slat
+		local c = i % 2 == 0 and stripeA or stripeB
+		local aw = at(x, 8.2, -2.2) * CFrame.Angles(math.rad(24), 0, 0)
+		part({ Name = "Awning", Size = Vector3.new(slat, 0.15, 2.8), CFrame = aw, Color = c, Material = Enum.Material.Fabric,
+			CanCollide = false, Parent = m })
+		part({ ClassName = "WedgePart", Name = "Scallop", Size = Vector3.new(slat * 0.98, 0.7, 0.12),
+			CFrame = aw * CFrame.new(0, -0.35, -1.38) * CFrame.Angles(0, 0, math.pi), Color = c,
+			Material = Enum.Material.Fabric, CanCollide = false, Parent = m })
+	end
+	-- вывеска над крышей
+	local board = part({ Name = "Board", Size = Vector3.new(W * 0.8, 2, 0.3), CFrame = at(0, 11.4, -0.6), Color = Color3.fromRGB(64, 42, 30),
+		Material = Enum.Material.Wood, Parent = m })
+	part({ Name = "BoardFrame", Size = Vector3.new(W * 0.8 + 0.4, 2.4, 0.2), CFrame = at(0, 11.4, -0.42), Color = Color3.fromRGB(236, 232, 222),
+		Material = Enum.Material.Wood, Parent = m })
+	surfaceText(board, Enum.NormalId.Front, title, titleColor)
+	part({ Name = "BoardSnow", Size = Vector3.new(W * 0.8 + 0.2, 0.3, 0.5), CFrame = at(0, 12.6, -0.5),
+		Color = Color3.fromRGB(244, 248, 255), Material = Enum.Material.Snow, CanCollide = false, Parent = m })
+	-- гирлянда под навесом
+	local colors = { Color3.fromRGB(255, 90, 80), Color3.fromRGB(255, 210, 90), Color3.fromRGB(110, 220, 130),
+		Color3.fromRGB(110, 170, 255) }
+	local count = math.floor(W / 1.2)
+	for i = 0, count do
+		local x = -W / 2 + i * W / count
+		local sag = math.sin(i / count * math.pi) * 0.5
+		part({ Name = "Light", Shape = Enum.PartType.Ball, Size = Vector3.new(0.4, 0.4, 0.4), CFrame = at(x, 7.0 - sag, -1.2),
+			Color = colors[i % #colors + 1], Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = m })
+	end
+	return m, counter, at
+end
+
+local function buildShop(parent, pos, yaw)
+	local base = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0)
+	local m, counter, at = stall(parent, "Shop", base, 10, Color3.fromRGB(214, 52, 48), Color3.fromRGB(246, 242, 236),
+		"ЛАВКА", Color3.fromRGB(255, 230, 160))
+	-- лопаты у задней стенки
+	for i, x in ipairs({ -3.2, -1.2, 1.2, 3.2 }) do
+		local lean = at(x, 3.0, 3.0) * CFrame.Angles(math.rad(-12), 0, math.rad((i % 2 == 0) and 6 or -6))
+		part({ Name = "DisplayShaft", Size = Vector3.new(0.25, 4.6, 0.25), CFrame = lean * CFrame.new(0, 0.8, 0),
+			Color = Color3.fromRGB(130, 90, 55), Material = Enum.Material.Wood, CanCollide = false, Parent = m })
+		part({ Name = "DisplayGrip", Size = Vector3.new(1, 0.25, 0.25), CFrame = lean * CFrame.new(0, 3.1, 0),
+			Color = Color3.fromRGB(40, 40, 46), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = m })
+		part({ Name = "DisplayBlade", Size = Vector3.new(1.5, 1.7, 0.15), CFrame = lean * CFrame.new(0, -2.2, 0),
+			Color = i == 2 and Color3.fromRGB(70, 140, 220) or Color3.fromRGB(170, 176, 186), Material = Enum.Material.Metal,
+			CanCollide = false, Parent = m })
+	end
+	-- ведро и рукавицы на прилавке
+	part({ Name = "Bucket", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.3, 1.3, 1.3),
+		CFrame = at(-3, 4.4, -0.2) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(70, 140, 220),
+		Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = m })
+	part({ Name = "Mitten", Size = Vector3.new(0.9, 0.3, 1.2), CFrame = at(2.6, 3.92, -0.3) * CFrame.Angles(0, 0.4, 0),
+		Color = Color3.fromRGB(200, 50, 50), Material = Enum.Material.Fabric, CanCollide = false, Parent = m })
 	prompt(counter, "Открыть магазин", "Лавка инструментов")
 	CollectionService:AddTag(counter, "ShopPoint")
 	return m
@@ -530,61 +433,19 @@ end
 
 -- Прилавок с яйцами питомцев. Перед смотрит по направлению yaw (-Z модели).
 local function buildPetShop(parent, pos, yaw)
-	local m = model("PetShop", parent)
 	local base = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
-	local function at(x, y, z)
-		return base * CFrame.new(x, y, z)
-	end
-	local counter = part({
-		Name = "Counter",
-		Size = Vector3.new(9, 3.2, 3),
-		CFrame = at(0, 1.6, 0),
-		Color = Color3.fromRGB(150, 95, 205),
-		Material = Enum.Material.SmoothPlastic,
-		Parent = m,
-	})
-	part({
-		Name = "Top",
-		Size = Vector3.new(9.6, 0.3, 3.4),
-		CFrame = at(0, 3.35, 0),
-		Color = Color3.fromRGB(245, 248, 255),
-		Material = Enum.Material.Snow,
-		Parent = m,
-	})
-	for _, x in ipairs({ -4.2, 4.2 }) do
-		part({
-			Name = "Pillar",
-			Size = Vector3.new(0.5, 7.5, 0.5),
-			CFrame = at(x, 3.75, 1.2),
-			Color = Color3.fromRGB(110, 60, 160),
-			Material = Enum.Material.SmoothPlastic,
-			Parent = m,
-		})
-	end
-	part({
-		Name = "Roof",
-		Size = Vector3.new(10, 0.4, 4.6),
-		CFrame = at(0, 7.7, 0.2) * CFrame.Angles(math.rad(-12), 0, 0),
-		Color = Color3.fromRGB(150, 90, 200),
-		Material = Enum.Material.Fabric,
-		Parent = m,
-	})
-	local board = part({
-		Name = "Board",
-		Size = Vector3.new(7, 1.8, 0.3),
-		CFrame = at(0, 9.0, -1.4),
-		Color = Color3.fromRGB(60, 40, 80),
-		Material = Enum.Material.Wood,
-		Parent = m,
-	})
-	surfaceText(board, Enum.NormalId.Front, "ПИТОМЦЫ", Color3.fromRGB(255, 220, 255))
-	-- Яйца на прилавке (цвета яиц из Config.Eggs по порядку)
+	local m, counter, at = stall(parent, "PetShop", base, 9, Color3.fromRGB(150, 92, 214), Color3.fromRGB(246, 242, 236),
+		"ПИТОМЦЫ", Color3.fromRGB(255, 220, 255))
+	-- Яйца в гнёздах на прилавке (цвета яиц из Config.Eggs по порядку)
 	for i, x in ipairs({ -2.8, 0, 2.8 }) do
 		local look = Config.Eggs[i]
+		part({ Name = "Nest", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 1.9, 1.9),
+			CFrame = at(x, 4.0, -0.2) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(176, 140, 90),
+			Material = Enum.Material.Fabric, CanCollide = false, Parent = m })
 		local egg = part({
 			Name = "Egg" .. i,
 			Size = Vector3.new(1.4, 1.9, 1.4),
-			CFrame = at(x, 4.45, 0),
+			CFrame = at(x, 4.95, -0.2),
 			Color = Color3.fromRGB(look.Color[1], look.Color[2], look.Color[3]),
 			Material = Enum.Material[look.Material],
 			CanCollide = false,
@@ -690,7 +551,8 @@ local function buildZone(zonesFolder, cfg)
 	-- Контейнер для снега у входа
 	buildDumpster(folder, Vector3.new(maxC.X - 4, 0, frontZ + out * 4))
 
-	-- Ледяной барьер для платных участков
+	-- Барьер платных участков: невидимые стены (держат игрока) и низкая
+	-- ограда из неровных ледяных глыб, у входа две ледяные колонны и замок.
 	if cfg.Price > 0 then
 		local barrier = model("Barrier", folder)
 		local h = 9
@@ -706,12 +568,11 @@ local function buildZone(zonesFolder, cfg)
 				Name = i == (out > 0 and 2 or 1) and "Gate" or "Wall",
 				Size = w[1],
 				CFrame = CFrame.new(w[2]),
-				Color = Color3.fromRGB(170, 215, 255),
-				Material = Enum.Material.Ice,
-				Transparency = 0.55,
+				Transparency = 1,
 				CastShadow = false,
 				Parent = barrier,
 			})
+			wall:SetAttribute("LockedT", 1)
 			if wall.Name == "Gate" then
 				local pp = prompt(wall, "Открыть участок", cfg.Name .. ", " .. cfg.Price .. " монет", 0.5)
 				pp.MaxActivationDistance = 16
@@ -719,6 +580,102 @@ local function buildZone(zonesFolder, cfg)
 				pp:SetAttribute("ZoneId", cfg.Id)
 			end
 		end
+		local rng = Random.new(#cfg.Id * 131 + cfg.Price % 977)
+		local ice = { Color3.fromRGB(176, 220, 255), Color3.fromRGB(150, 205, 250), Color3.fromRGB(200, 232, 255) }
+		local function block(pos, along, len)
+			local hgt = rng:NextNumber(4.2, 6.8)
+			local p = part({
+				Name = "Ice",
+				Size = Vector3.new(len, hgt, rng:NextNumber(1.6, 2.6)),
+				CFrame = CFrame.new(pos + Vector3.new(0, hgt / 2 - 0.4, 0))
+					* CFrame.Angles(0, along + rng:NextNumber(-0.12, 0.12), rng:NextNumber(-0.06, 0.06)),
+				Color = ice[rng:NextInteger(1, #ice)],
+				Material = Enum.Material.Ice,
+				Transparency = 0.12,
+				CanCollide = false,
+				CastShadow = false,
+				Parent = barrier,
+			})
+			p:SetAttribute("LockedT", 0.12)
+			local cap = part({
+				Name = "IceSnow",
+				Size = Vector3.new(len * 0.85, 0.35, p.Size.Z * 0.8),
+				CFrame = p.CFrame * CFrame.new(rng:NextNumber(-0.2, 0.2), hgt / 2 + 0.1, 0),
+				Color = Color3.fromRGB(244, 248, 255),
+				Material = Enum.Material.Snow,
+				CanCollide = false,
+				Parent = barrier,
+			})
+			cap:SetAttribute("LockedT", 0)
+		end
+		local gateMid = Vector3.new(cfg.Center.X, 0, frontZ)
+		local function side(a, b)
+			local dir = b - a
+			local len = dir.Magnitude
+			local yaw = math.atan2(-dir.Z, dir.X)
+			local s = 0
+			while s < len - 0.5 do
+				local l = math.min(rng:NextNumber(2.4, 4.4), len - s)
+				local pos = a + dir.Unit * (s + l / 2)
+				-- у входа проход между колоннами
+				if (pos - gateMid).Magnitude > 3.2 then
+					block(pos, yaw, l + 0.2)
+				end
+				s += l
+			end
+		end
+		side(Vector3.new(minC.X, 0, minC.Z), Vector3.new(maxC.X, 0, minC.Z))
+		side(Vector3.new(maxC.X, 0, minC.Z), Vector3.new(maxC.X, 0, maxC.Z))
+		side(Vector3.new(maxC.X, 0, maxC.Z), Vector3.new(minC.X, 0, maxC.Z))
+		side(Vector3.new(minC.X, 0, maxC.Z), Vector3.new(minC.X, 0, minC.Z))
+		-- Вход: две колонны, между ними цепь с замком
+		for _, sx in ipairs({ -1, 1 }) do
+			local col = part({
+				Name = "IcePillar",
+				Size = Vector3.new(2.2, 9, 2.2),
+				CFrame = CFrame.new(gateMid + Vector3.new(sx * 3.4, 4.3, 0)) * CFrame.Angles(0, math.rad(45), 0),
+				Color = Color3.fromRGB(160, 214, 255),
+				Material = Enum.Material.Ice,
+				Transparency = 0.08,
+				CanCollide = false,
+				Parent = barrier,
+			})
+			col:SetAttribute("LockedT", 0.08)
+			local tip = part({
+				Name = "IceTip",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(2.4, 2.4, 2.4),
+				CFrame = CFrame.new(gateMid + Vector3.new(sx * 3.4, 9.2, 0)),
+				Color = Color3.fromRGB(244, 248, 255),
+				Material = Enum.Material.Snow,
+				CanCollide = false,
+				Parent = barrier,
+			})
+			tip:SetAttribute("LockedT", 0)
+		end
+		for i = 0, 7 do
+			local x = -2.6 + i * (5.2 / 7)
+			local y = 6.2 - math.sin(i / 7 * math.pi) * 1.2
+			local link = part({
+				Name = "Chain",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(0.45, 0.45, 0.45),
+				CFrame = CFrame.new(gateMid + Vector3.new(x, y, 0)),
+				Color = Color3.fromRGB(90, 96, 108),
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+				Parent = barrier,
+			})
+			link:SetAttribute("LockedT", 0)
+		end
+		local lockCf = CFrame.new(gateMid + Vector3.new(0, 4.4, 0))
+		local body = part({ Name = "Padlock", Size = Vector3.new(1.6, 1.3, 0.6), CFrame = lockCf,
+			Color = Color3.fromRGB(240, 190, 60), Material = Enum.Material.Metal, CanCollide = false, Parent = barrier })
+		body:SetAttribute("LockedT", 0)
+		local shackle = part({ Name = "Shackle", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 1.3, 1.3),
+			CFrame = lockCf * CFrame.new(0, 0.85, 0) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(150, 156, 168),
+			Material = Enum.Material.Metal, CanCollide = false, Parent = barrier })
+		shackle:SetAttribute("LockedT", 0)
 	end
 
 	return folder
@@ -727,25 +684,109 @@ end
 ---------------------------------------------------------------------------
 -- Сборка всей карты
 ---------------------------------------------------------------------------
+local PLAY = { minX = -250, maxX = 250, minZ = -135, maxZ = 270 }
+
+local function bench(parent, cf)
+	local m = model("Bench", parent)
+	local wood = Color3.fromRGB(140, 96, 62)
+	local iron = Color3.fromRGB(40, 46, 56)
+	for _, x in ipairs({ -2.2, 2.2 }) do
+		part({ Name = "Leg", Size = Vector3.new(0.3, 1.6, 1.6), CFrame = cf * CFrame.new(x, 0.8, 0), Color = iron,
+			Material = Enum.Material.Metal, Parent = m })
+		part({ Name = "Leg", Size = Vector3.new(0.3, 2.2, 0.3), CFrame = cf * CFrame.new(x, 2.1, 0.75)
+			* CFrame.Angles(math.rad(-10), 0, 0), Color = iron, Material = Enum.Material.Metal, Parent = m })
+	end
+	for i = 0, 2 do
+		part({ Name = "Seat", Size = Vector3.new(5.4, 0.2, 0.45), CFrame = cf * CFrame.new(0, 1.65, -0.55 + i * 0.52),
+			Color = wood, Material = Enum.Material.Wood, Parent = m })
+	end
+	for i = 0, 1 do
+		part({ Name = "Back", Size = Vector3.new(5.4, 0.4, 0.15), CFrame = cf * CFrame.new(0, 2.35 + i * 0.6, 0.85 + i * 0.1)
+			* CFrame.Angles(math.rad(-10), 0, 0), Color = wood, Material = Enum.Material.Wood, Parent = m })
+	end
+	part({ Name = "SeatSnow", Size = Vector3.new(4.6, 0.18, 1.2), CFrame = cf * CFrame.new(0.3, 1.84, 0),
+		Color = Color3.fromRGB(244, 248, 255), Material = Enum.Material.Snow, CanCollide = false, Parent = m })
+	return m
+end
+
+local function crate(parent, cf, s)
+	local p = part({ Name = "Crate", Size = Vector3.new(s, s, s), CFrame = cf * CFrame.new(0, s / 2, 0),
+		Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.WoodPlanks, Parent = parent })
+	part({ Name = "CrateSnow", Size = Vector3.new(s - 0.2, 0.25, s - 0.3), CFrame = cf * CFrame.new(0.05, s + 0.1, 0.05),
+		Color = Color3.fromRGB(244, 248, 255), Material = Enum.Material.Snow, CanCollide = false, Parent = parent })
+	return p
+end
+
+local function gift(parent, pos, s, color, rng)
+	local cf = CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
+	part({ Name = "Gift", Size = Vector3.new(s, s * 0.8, s), CFrame = cf * CFrame.new(0, s * 0.4, 0), Color = color,
+		Material = Enum.Material.SmoothPlastic, Parent = parent })
+	local ribbon = Color3.fromRGB(255, 225, 120)
+	part({ Name = "Ribbon", Size = Vector3.new(s + 0.05, s * 0.8 + 0.05, s * 0.18), CFrame = cf * CFrame.new(0, s * 0.4, 0),
+		Color = ribbon, Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = parent })
+	part({ Name = "Ribbon", Size = Vector3.new(s * 0.18, s * 0.8 + 0.05, s + 0.05), CFrame = cf * CFrame.new(0, s * 0.4, 0),
+		Color = ribbon, Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = parent })
+end
+
+-- Большая ёлка с игрушками, гирляндой, звездой и подарками
+local function christmasTree(parent, pos, rng)
+	local m = model("ChristmasTree", parent)
+	local scale = 1.6
+	local tree = Props.Place("PineB", m, CFrame.new(pos - Vector3.new(0, 0.3, 0)), scale)
+		or Decor.Pine(m, pos, scale, Random.new(7), "PineB")
+	-- ярусы PineB (см. tools/meshes/make.py): высота 22, ширина 10, 5 ярусов
+	local H = 22 * scale
+	local colors = { Color3.fromRGB(230, 50, 50), Color3.fromRGB(255, 200, 60), Color3.fromRGB(70, 140, 255),
+		Color3.fromRGB(240, 240, 255), Color3.fromRGB(200, 80, 220) }
+	local base, span = 22 * 0.16, 22 * 0.84
+	for k = 0, 4 do
+		local f = k / 5
+		local y0 = (base + span * f * 0.82) * scale
+		local r = 5 * (1 - f * 0.68) * scale
+		local n = math.floor(r * 2.2)
+		for i = 1, n do
+			local a = (i + rng:NextNumber(-0.3, 0.3)) / n * math.pi * 2
+			local big = i % 3 == 0
+			part({ Name = big and "Ornament" or "TreeLight", Shape = Enum.PartType.Ball,
+				Size = Vector3.one * (big and 0.95 or 0.45),
+				CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * r * 0.9, y0 + (big and -0.25 or 0.35), math.sin(a) * r * 0.9)),
+				Color = big and colors[rng:NextInteger(1, #colors)] or colors[(i + k) % #colors + 1],
+				Material = big and Enum.Material.SmoothPlastic or Enum.Material.Neon,
+				CanCollide = false, CastShadow = false, Parent = m })
+		end
+	end
+	local R = 5 * scale
+	local star = part({ Name = "Star", Size = Vector3.new(1.6, 1.6, 0.4), CFrame = CFrame.new(pos + Vector3.new(0, H + 0.9, 0))
+		* CFrame.Angles(0, 0, math.rad(45)), Color = Color3.fromRGB(255, 214, 80), Material = Enum.Material.Neon,
+		CanCollide = false, Parent = m })
+	part({ Name = "Star", Size = Vector3.new(1.6, 1.6, 0.4), CFrame = CFrame.new(pos + Vector3.new(0, H + 0.9, 0)),
+		Color = Color3.fromRGB(255, 214, 80), Material = Enum.Material.Neon, CanCollide = false, Parent = m })
+	local glow = Instance.new("PointLight")
+	glow.Range = 16
+	glow.Color = Color3.fromRGB(255, 220, 120)
+	glow.Parent = star
+	local giftColors = { Color3.fromRGB(200, 40, 50), Color3.fromRGB(40, 120, 200), Color3.fromRGB(60, 160, 80),
+		Color3.fromRGB(230, 160, 40), Color3.fromRGB(150, 70, 190) }
+	for i = 1, 9 do
+		local a = i / 9 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		local r = R + rng:NextNumber(0.8, 2.5)
+		gift(m, pos + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r), rng:NextNumber(1.2, 2.2),
+			giftColors[i % #giftColors + 1], rng)
+	end
+	return m, tree
+end
+
 function WorldBuilder.Build()
 	buildLighting()
+	Props.Load()
+	local rng = Random.new(2026)
 
 	local map = Instance.new("Folder")
 	map.Name = "Map"
 	map.Parent = workspace
 
-	-- Заснеженная земля вокруг
-	part({
-		Name = "Ground",
-		Size = Vector3.new(600, 4, 600),
-		CFrame = CFrame.new(0, -2, 0),
-		Color = Color3.fromRGB(235, 240, 250),
-		Material = Enum.Material.Snow,
-		Parent = map,
-	})
-
-	-- Дороги
-	local road = Color3.fromRGB(85, 85, 92)
+	-- Дороги с разметкой
+	local road = Color3.fromRGB(78, 80, 88)
 	part({
 		Name = "Road",
 		Size = Vector3.new(520, 0.2, 10),
@@ -762,32 +803,50 @@ function WorldBuilder.Build()
 		Material = Enum.Material.Asphalt,
 		Parent = map,
 	})
+	for x = -250, 250, 9 do
+		if math.abs(x) > 7 then
+			part({ Name = "Road", Size = Vector3.new(4, 0.02, 0.3), CFrame = CFrame.new(x + rng:NextNumber(-0.3, 0.3), 0.16, -14),
+				Color = Color3.fromRGB(230, 226, 205), Material = Enum.Material.SmoothPlastic, CanCollide = false,
+				Transparency = rng:NextNumber(0, 0.35), Parent = map })
+		end
+	end
 
-	-- Спавн
+	-- Спавн: круглая площадка из брусчатки
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Anchored = true
-	spawn.Size = Vector3.new(10, 0.4, 10)
-	spawn.CFrame = CFrame.new(0, 0.2, 10)
-	spawn.Color = Color3.fromRGB(120, 170, 220)
-	spawn.Material = Enum.Material.Ice
+	spawn.Shape = Enum.PartType.Cylinder
+	spawn.Size = Vector3.new(0.4, 13, 13)
+	spawn.CFrame = CFrame.new(0, 0.2, 10) * CFrame.Angles(0, 0, math.rad(90))
+	spawn.Color = Color3.fromRGB(150, 156, 168)
+	spawn.Material = Enum.Material.Cobblestone
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.TopSurface = Enum.SurfaceType.Smooth
 	spawn.Parent = map
+	part({ Name = "Road", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 14.4, 14.4),
+		CFrame = CFrame.new(0, 0.15, 10) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(110, 112, 120),
+		Material = Enum.Material.Slate, Parent = map })
 
 	-- Хаб
-	buildShop(map, Vector3.new(-20, 0, 6))
+	buildShop(map, Vector3.new(-20, 0, 6), math.rad(-90))
 	buildPetShop(map, Vector3.new(-24, 0, 38), math.rad(-90))
 	buildTruck(map, Vector3.new(20, 0, 6), math.rad(180))
 	buildSnowman(map, Vector3.new(26, 0, 40), math.rad(90))
+	bench(map, CFrame.new(-10.5, 0, 12) * CFrame.Angles(0, math.rad(-90), 0))
+	bench(map, CFrame.new(10.5, 0, 30) * CFrame.Angles(0, math.rad(90), 0))
+	local crates = model("Crates", map)
+	crate(crates, CFrame.new(-28.5, 0, 3) * CFrame.Angles(0, 0.3, 0), 2.6)
+	crate(crates, CFrame.new(-28.8, 0, 6.2) * CFrame.Angles(0, -0.2, 0), 2.2)
+	crate(crates, CFrame.new(-28.6, 2.6, 3.1) * CFrame.Angles(0, 0.8, 0), 1.8)
 
+	-- Фонари вдоль главной дороги и на улице к площади
 	for _, x in ipairs({ -230, -200, -170, -140, -110, -80, -50, -20, 20, 50, 80, 110, 140, 170, 200, 230 }) do
-		buildLamp(map, Vector3.new(x, 0, -20))
+		Decor.Lamp(map, Vector3.new(x, 0, -20.5), math.pi)
 	end
 	for _, z in ipairs({ 0, 20, 40 }) do
-		buildLamp(map, Vector3.new(-7, 0, z))
-		buildLamp(map, Vector3.new(7, 0, z))
+		Decor.Lamp(map, Vector3.new(-7, 0, z), math.rad(-90))
+		Decor.Lamp(map, Vector3.new(7, 0, z), math.rad(90))
 	end
 
 	-- Участки
@@ -798,52 +857,78 @@ function WorldBuilder.Build()
 		buildZone(zonesFolder, cfg)
 	end
 
-	-- Дома
-	buildHouse(map, Vector3.new(0, 0, -76), Vector3.new(26, 12, 16), Color3.fromRGB(180, 80, 70), Color3.fromRGB(70, 60, 60), 0)
-	buildHouse(map, Vector3.new(64, 0, -88), Vector3.new(30, 12, 16), Color3.fromRGB(110, 140, 180), Color3.fromRGB(60, 60, 70), 0)
-	buildHouse(map, Vector3.new(-70, 0, -90), Vector3.new(44, 16, 20), Color3.fromRGB(200, 190, 170), Color3.fromRGB(80, 70, 70), 0)
-	buildHouse(map, Vector3.new(-56, 0, 86), Vector3.new(16, 14, 30), Color3.fromRGB(210, 170, 90), Color3.fromRGB(90, 60, 50), math.rad(-90))
-	buildHouse(map, Vector3.new(56, 0, 86), Vector3.new(16, 14, 30), Color3.fromRGB(140, 170, 120), Color3.fromRGB(90, 60, 50), math.rad(90))
-
-	-- Здания у дальних участков
-	buildHouse(map, Vector3.new(165, 0, -112), Vector3.new(50, 14, 16), Color3.fromRGB(70, 110, 160), Color3.fromRGB(50, 55, 65), 0)
-	buildHouse(map, Vector3.new(-180, 0, -112), Vector3.new(70, 18, 18), Color3.fromRGB(190, 120, 90), Color3.fromRGB(80, 50, 45), 0)
-	buildHouse(map, Vector3.new(130, 0, 102), Vector3.new(40, 12, 14), Color3.fromRGB(200, 200, 150), Color3.fromRGB(150, 60, 50), 0)
-	buildHouse(map, Vector3.new(-140, 0, 108), Vector3.new(50, 16, 18), Color3.fromRGB(110, 130, 140), Color3.fromRGB(60, 70, 80), 0)
-	buildHouse(map, Vector3.new(0, 0, 252), Vector3.new(70, 20, 28), Color3.fromRGB(200, 205, 215), Color3.fromRGB(90, 95, 110), 0)
+	-- Дома (двери к дороге)
+	local houses = model("Houses", map)
+	local function house(pos, size, wall, roof, facing)
+		Decor.House(houses, pos, size, wall, roof, facing, rng)
+	end
+	house(Vector3.new(0, 0, -78), Vector3.new(26, 12, 16), Color3.fromRGB(176, 78, 66), Color3.fromRGB(62, 58, 62), math.pi)
+	house(Vector3.new(64, 0, -90), Vector3.new(30, 12, 16), Color3.fromRGB(108, 138, 178), Color3.fromRGB(56, 60, 72), math.pi)
+	house(Vector3.new(-70, 0, -91), Vector3.new(40, 15, 18), Color3.fromRGB(206, 194, 168), Color3.fromRGB(86, 62, 56), math.pi)
+	house(Vector3.new(-61, 0, 86), Vector3.new(16, 14, 28), Color3.fromRGB(212, 168, 92), Color3.fromRGB(92, 60, 50), math.rad(-90))
+	house(Vector3.new(61, 0, 86), Vector3.new(16, 14, 28), Color3.fromRGB(138, 168, 118), Color3.fromRGB(88, 58, 52), math.rad(90))
+	house(Vector3.new(165, 0, -113), Vector3.new(46, 14, 16), Color3.fromRGB(70, 108, 158), Color3.fromRGB(48, 54, 64), math.pi)
+	house(Vector3.new(-180, 0, -113), Vector3.new(62, 17, 18), Color3.fromRGB(188, 118, 88), Color3.fromRGB(78, 50, 46), math.pi)
+	house(Vector3.new(130, 0, 103), Vector3.new(38, 12, 14), Color3.fromRGB(204, 200, 150), Color3.fromRGB(146, 58, 50), 0)
+	house(Vector3.new(-140, 0, 108), Vector3.new(46, 15, 18), Color3.fromRGB(108, 128, 140), Color3.fromRGB(58, 68, 80), 0)
+	house(Vector3.new(0, 0, 254), Vector3.new(60, 18, 24), Color3.fromRGB(198, 204, 214), Color3.fromRGB(88, 94, 110), 0)
 
 	-- Заборчик вокруг заднего двора
-	buildFence(map, Vector3.new(38, 0, -76), Vector3.new(38, 0, -24))
-	buildFence(map, Vector3.new(90, 0, -76), Vector3.new(90, 0, -24))
+	Decor.Fence(map, Vector3.new(38, 0, -76), Vector3.new(38, 0, -24), rng)
+	Decor.Fence(map, Vector3.new(90, 0, -76), Vector3.new(90, 0, -24), rng)
 
 	-- Ёлка на площади
-	buildPine(map, Vector3.new(0, 0, 124), 2.2)
+	christmasTree(map, Vector3.new(0, 0, 128), rng)
 
-	-- Ёлки вокруг (случайно, но одинаково при каждом запуске)
-	local rng = Random.new(2026)
-	local function blocked(p)
-		if math.abs(p.X) < 34 and p.Z > -26 and p.Z < 52 then
-			return true -- хаб и дорога на площадь
+	-- Где можно ставить декор: не на участках, дорогах, хабе и не впритык к постройкам
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = { workspace.Terrain }
+	local function free(p, r)
+		if math.abs(p.X) < 36 + r and p.Z > -26 - r and p.Z < 54 + r then
+			return false
 		end
-		if math.abs(p.Z + 14) < 10 and math.abs(p.X) < 125 then
-			return true -- главная дорога
+		if math.abs(p.Z + 14) < 7 + r and math.abs(p.X) < 262 then
+			return false
 		end
 		for _, cfg in ipairs(Config.Zones) do
 			local minC, maxC = WorldBuilder.ZoneBounds(cfg)
-			if p.X > minC.X - 8 and p.X < maxC.X + 8 and p.Z > minC.Z - 30 and p.Z < maxC.Z + 8 then
-				return true -- участок и дом за ним
+			if p.X > minC.X - 7 - r and p.X < maxC.X + 7 + r and p.Z > minC.Z - 7 - r and p.Z < maxC.Z + 7 + r then
+				return false
 			end
 		end
-		return false
+		for _, hit in ipairs(workspace:GetPartBoundsInBox(CFrame.new(p.X, 12, p.Z), Vector3.new(r * 2, 26, r * 2), overlap)) do
+			if hit.Name ~= "Ground" then
+				return false
+			end
+		end
+		return true
 	end
-	local placed = 0
-	local tries = 0
-	while placed < 70 and tries < 2000 do
-		tries = tries + 1
-		local p = Vector3.new(rng:NextNumber(-180, 180), 0, rng:NextNumber(-160, 180))
-		if not blocked(p) then
-			buildPine(map, p, rng:NextNumber(0.8, 1.6))
-			placed = placed + 1
+
+	-- Рельеф, лес, камни
+	Decor.Terrain(PLAY, free, rng)
+	Decor.Scatter(map, PLAY, free, rng)
+
+	-- Отвалы снега вдоль главной дороги (с разрывами, чтобы можно было перейти)
+	local piles = model("RoadPiles", map)
+	local function nearLamp(x)
+		return (math.abs(x) + 10) % 30 < 7 or (math.abs(x) + 10) % 30 > 23
+	end
+	for x = -248, 248, 13 do
+		local px = x + rng:NextNumber(-2, 2)
+		if rng:NextNumber() < 0.6 and math.abs(px) > 40 then
+			Decor.Drift(piles, Vector3.new(px, 0, -6.6 + rng:NextNumber(-0.4, 0.4)), rng:NextNumber(-0.08, 0.08),
+				rng:NextNumber(8, 13), rng)
+		end
+		local inZone = false
+		for _, cfg in ipairs(Config.Zones) do
+			local minC, maxC = WorldBuilder.ZoneBounds(cfg)
+			if cfg.Center.Z < 0 and px > minC.X - 9 and px < maxC.X + 9 then
+				inZone = true
+			end
+		end
+		if not inZone and not nearLamp(px) and math.abs(px) > 40 and rng:NextNumber() < 0.7 then
+			Decor.Drift(piles, Vector3.new(px, 0, -21.4), math.pi + rng:NextNumber(-0.08, 0.08), rng:NextNumber(7, 10), rng)
 		end
 	end
 

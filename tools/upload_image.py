@@ -21,13 +21,13 @@ OWNER = os.environ.get("ROBLOX_OWNER_ID", "12103883284")
 BASE = "https://apis.roblox.com/assets/user-auth/v1"
 
 
-def multipart(fields, file_name, file_bytes):
+def multipart(fields, file_name, file_bytes, ctype="image/png"):
     b = "----shovel" + uuid.uuid4().hex
     out = []
     for k, v in fields.items():
         out.append(f"--{b}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode())
     out.append(f"--{b}\r\nContent-Disposition: form-data; name=\"fileContent\"; filename=\"{file_name}\"\r\n"
-               f"Content-Type: image/png\r\n\r\n".encode() + file_bytes + b"\r\n")
+               f"Content-Type: {ctype}\r\n\r\n".encode() + file_bytes + b"\r\n")
     out.append(f"--{b}--\r\n".encode())
     return b"".join(out), "multipart/form-data; boundary=" + b
 
@@ -53,10 +53,10 @@ def raw(method, url, data=None, ctype=None):
     return 403, "csrf"
 
 
-def upload(path, name, kind="Image"):
-    req = {"assetType": kind, "displayName": name, "description": "Shovel Snow UI",
+def upload(path, name, kind="Image", ctype="image/png", description="Shovel Snow UI"):
+    req = {"assetType": kind, "displayName": name, "description": description,
            "creationContext": {"creator": {"userId": OWNER}}}
-    body, ctype = multipart({"request": json.dumps(req)}, os.path.basename(path), open(path, "rb").read())
+    body, ctype = multipart({"request": json.dumps(req)}, os.path.basename(path), open(path, "rb").read(), ctype)
     s, d = raw("POST", BASE + "/assets", body, ctype)
     if s >= 300:
         return None, f"{s} {d}"

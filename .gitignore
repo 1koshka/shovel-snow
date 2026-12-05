@@ -5,3 +5,6 @@
 sourcemap.json
 build/
 __pycache__/
+tools/world_view/node_modules
+tools/world_view/world.json
+tools/meshes/node_modules
