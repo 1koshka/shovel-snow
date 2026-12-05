@@ -310,7 +310,7 @@ local function useTool(player)
 			s.load = s.load + vol
 			s.loadValue = s.loadValue + vol * zone.cfg.SnowValue * blizzardMult
 			refreshLoad(player)
-			Remotes.Fx:FireAllClients("scoop", center, vol)
+			Remotes.Fx:FireAllClients("scoop", center, vol, player)
 			if blizzardMult > 1 then
 				GoalsService.Record(player, { BlizzardSnow = vol })
 			end

@@ -4,6 +4,17 @@ local HttpService = game:GetService("HttpService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 require(ServerScriptService:WaitForChild("Server"):WaitForChild("Main")).Start()
+-- живность (клиентский модуль) — чтобы видеть её на снимках
+local client = game:GetService("StarterPlayer").StarterPlayerScripts:FindFirstChild("Client")
+local okA, Ambient = pcall(require, client and client:FindFirstChild("Ambient"))
+if okA and Ambient and Ambient.Start then
+	Ambient.Start()
+	local now = os.clock()
+	for _ = 1, 40 do
+		now += 1 / 30
+		Ambient._step(1 / 30, now)
+	end
+end
 task.wait(1)
 
 local SHAPES = { Block = 0, Ball = 1, Cylinder = 2, Wedge = 3, CornerWedge = 4 }

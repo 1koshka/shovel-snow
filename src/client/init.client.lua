@@ -15,6 +15,8 @@ local Social = require(script:WaitForChild("Social"))
 local Hatch = require(script:WaitForChild("Hatch"))
 local Style = require(script:WaitForChild("Style"))
 local Backpacks = require(script:WaitForChild("Backpacks"))
+local Motion = require(script:WaitForChild("Motion"))
+local Ambient = require(script:WaitForChild("Ambient"))
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -41,6 +43,7 @@ local function applyZoneLocks()
 			local unlocked = state.Zones[cfg.Id] == true
 			if unlocked and not knownUnlocked[cfg.Id] and not first then
 				Sounds.Play("Unlock")
+				Motion.Shake(0.45, 0.5)
 			end
 			knownUnlocked[cfg.Id] = unlocked or nil
 			for _, p in ipairs(barrier:GetDescendants()) do
@@ -156,9 +159,11 @@ local function startUsing(tool)
 			Remotes.UseTool:FireServer()
 			if cfg.Kind == "Scoop" then
 				swingShovel(tool)
+				Motion.Swing(player.Character)
 			elseif jet then
 				jet.Enabled = true
 				Sounds.SetBlowing(true)
+				Motion.Shake(0.07, cfg.Cooldown + 0.15)
 			end
 			task.wait(cfg.Cooldown)
 		end
@@ -319,25 +324,38 @@ end)
 -- Монеты от снегоуборщика приходят часто — собираем их в одну всплывашку
 local pendingCoins = 0
 local coinFlushScheduled = false
+local lastSell = nil -- { pos, at } — куда только что сдали снег: монеты полетят оттуда
 Remotes.Fx.OnClientEvent:Connect(function(kind, a, b, c)
 	if kind == "scoop" then
 		Effects.Scoop(a, b)
 		Sounds.PlayAt("Scoop", a)
+		if c and c ~= player and c.Character then
+			Motion.Swing(c.Character)
+		end
 	elseif kind == "throw" then
 		Effects.Throw(a, b, c)
 		task.delay(math.clamp((b - a).Magnitude / 35, 0.4, 1.3), Sounds.PlayAt, "Land", b)
 	elseif kind == "cleared" then
 		Effects.Cleared(a, b)
 		Sounds.PlayAt("Cleared", a)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and (root.Position - a).Magnitude < math.max(b.X, b.Y) then
+			Motion.Shake(0.5, 0.6)
+		end
 	elseif kind == "sold" then
 		-- a — игрок, b — куда летит снег, c — сколько сдано
 		local who = a
+		if who == player then
+			lastSell = { pos = b, at = os.clock() }
+		end
 		Effects.Suck(function()
 			return Backpacks.MouthOf(who)
 		end, b, c, function()
 			Effects.Gulp(b)
 			if who ~= player then
 				Sounds.PlayAt("Land", b)
+			else
+				Ambient.OnSold(b)
 			end
 		end)
 	elseif kind == "sfx" then
@@ -350,8 +368,18 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, a, b, c)
 			task.delay(0.4, function()
 				coinFlushScheduled = false
 				if pendingCoins > 0 then
-					UI.CoinPopup(pendingCoins)
+					local amount = pendingCoins
 					pendingCoins = 0
+					local from = nil
+					local cam = workspace.CurrentCamera
+					if lastSell and os.clock() - lastSell.at < 2 and cam then
+						local sp, onScreen = cam:WorldToScreenPoint(lastSell.pos)
+						if onScreen then
+							from = Vector2.new(sp.X, sp.Y)
+						end
+					end
+					-- снег сначала долетает до приёмщика, потом летят монеты
+					task.delay(from and 0.45 or 0, UI.FlyCoins, from, amount)
 				end
 			end)
 		end
@@ -365,6 +393,8 @@ Effects.StartSnowfall()
 Sounds.Start()
 Pets.Start()
 Backpacks.Start()
+Motion.Start()
+task.spawn(Ambient.Start) -- ждёт карту и снеговика
 workspace:GetAttributeChangedSignal("Blizzard"):Connect(function()
 	local on = workspace:GetAttribute("Blizzard") == true
 	Effects.SetBlizzard(on)

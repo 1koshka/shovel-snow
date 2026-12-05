@@ -326,6 +326,7 @@ end
 
 -- Число монет «набегает» к новому значению
 local shownCoins, targetCoins, coinTicker = 0, 0, nil
+local coinHoldUntil = 0 -- пока летят монеты, счётчик ждёт (UI.FlyCoins)
 function UI.SetCoins(n)
 	if not coinsLabel then
 		return
@@ -339,13 +340,14 @@ function UI.SetCoins(n)
 		coinsLabel.Text = formatNumber(n)
 		return
 	end
-	local grew = n > shownCoins
-	if grew and coinIcon then
-		local sc = coinIcon:FindFirstChildOfClass("UIScale") or make("UIScale", { Parent = coinIcon })
-		sc.Scale = 1.25
-		TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	if n > shownCoins then
+		-- монеты сейчас полетят в счётчик (UI.FlyCoins уточнит время)
+		coinHoldUntil = math.max(coinHoldUntil, os.clock() + 1.0)
 	end
 	coinTicker = task.spawn(function()
+		while os.clock() < coinHoldUntil do
+			task.wait()
+		end
 		local from, t0, dur = shownCoins, os.clock(), 0.45
 		while true do
 			local t = math.min((os.clock() - t0) / dur, 1)
@@ -522,25 +524,90 @@ function UI.SetTutorial(step)
 end
 
 function UI.CoinPopup(amount)
-	if not gui then
+	UI.FlyCoins(nil, amount)
+end
+
+-- Монеты вылетают из точки на экране (или из середины) и летят в счётчик.
+-- Пока летят, число в счётчике ждёт и начинает набегать с первой долетевшей.
+function UI.FlyCoins(from, amount)
+	if not gui or not coinIcon then
 		return
 	end
+	local origin = gui.AbsolutePosition
+	local size = gui.AbsoluteSize
+	from = from and (from - origin) or Vector2.new(size.X * 0.5, size.Y * 0.42)
+	local target = coinIcon.AbsolutePosition + coinIcon.AbsoluteSize / 2 - origin
+	local n = math.clamp(3 + math.floor(math.log10(math.max(amount, 1)) * 1.6), 3, 10)
+	local flight = 0.55
+	coinHoldUntil = os.clock() + 0.25 + flight
+
+	-- «+N» всплывает там, откуда летят монеты
 	local l = label({
 		Text = "+" .. formatNumber(amount),
-		Size = UDim2.fromOffset(120, 30),
-		Position = UDim2.fromOffset(150, 18),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(160, 36),
+		Position = UDim2.fromOffset(from.X, from.Y - 24),
 		TextColor3 = COLORS.gold,
-		TextSize = 24,
-		Font = Enum.Font.FredokaOne,
-		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 30,
+		Font = Style.FONT,
+		ZIndex = 20,
 		Parent = gui,
 	}, {})
-	make("UIStroke", { Thickness = 2, Color = Color3.fromRGB(80, 50, 0), Parent = l })
-	local info = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(l, info, { Position = UDim2.fromOffset(210, -6), TextTransparency = 1 }):Play()
-	task.delay(0.9, function()
+	Style.textStroke(l, 2.5)
+	local sc = make("UIScale", { Scale = 0.4, Parent = l })
+	TweenService:Create(sc, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(l, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Position = UDim2.fromOffset(from.X, from.Y - 70), TextTransparency = 1 }):Play()
+	task.delay(1.15, function()
 		l:Destroy()
 	end)
+
+	for i = 1, n do
+		local c = Style.icon("coin", {
+			Name = "FlyingCoin",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(30, 30),
+			Position = UDim2.fromOffset(from.X, from.Y),
+			ZIndex = 21,
+			Parent = gui,
+		})
+		-- сначала разлетаются веером, потом по дуге в счётчик
+		local burst = from + Vector2.new(math.random(-70, 70), math.random(-60, 20))
+		local delay0 = (i - 1) * 0.045
+		task.delay(delay0, function()
+			local t0 = os.clock()
+			local conn
+			conn = game:GetService("RunService").Heartbeat:Connect(function()
+				local t = (os.clock() - t0) / (0.22 + flight)
+				if t >= 1 or not c.Parent then
+					conn:Disconnect()
+					c:Destroy()
+					if coinIcon then
+						local ic = coinIcon:FindFirstChildOfClass("UIScale") or make("UIScale", { Parent = coinIcon })
+						ic.Scale = 1.22
+						TweenService:Create(ic, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+							{ Scale = 1 }):Play()
+					end
+					return
+				end
+				local p
+				local k = 0.22 / (0.22 + flight)
+				if t < k then
+					local e = 1 - (1 - t / k) ^ 2
+					p = from:Lerp(burst, e)
+				else
+					local u = (t - k) / (1 - k)
+					local e = u * u
+					local mid = burst:Lerp(target, 0.5) + Vector2.new(0, -60)
+					p = burst:Lerp(mid, e):Lerp(mid:Lerp(target, e), e)
+				end
+				c.Position = UDim2.fromOffset(p.X, p.Y)
+				c.Rotation = t * 360
+				local sz = 30 - 8 * t
+				c.Size = UDim2.fromOffset(sz, sz)
+			end)
+		end)
+	end
 end
 
 ---------------------------------------------------------------------------

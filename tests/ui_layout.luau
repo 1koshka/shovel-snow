@@ -248,6 +248,34 @@ local ok, err = pcall(function()
 			end
 		end
 
+		-- Монеты летят в счётчик, число набегает, когда долетят
+		UI.SetCoins(100)
+		task.wait(1.3)
+		UI.SetCoins(600)
+		UI.FlyCoins(Vector2.new(root.AbsolutePosition.X + root.AbsoluteSize.X / 2,
+			root.AbsolutePosition.Y + root.AbsoluteSize.Y / 2), 500)
+		task.wait(0.15)
+		local function countFlying()
+			local n = 0
+			for _, d in ipairs(root:GetDescendants()) do
+				if d.Name == "FlyingCoin" then
+					n += 1
+				end
+			end
+			return n
+		end
+		check(name .. ": монеты летят в счётчик", countFlying() >= 3, countFlying())
+		task.wait(2)
+		check(name .. ": монеты долетели и пропали", countFlying() == 0, countFlying())
+		local coinsBox = root:FindFirstChild("Coins", true)
+		local coinsText = nil
+		for _, d in ipairs(coinsBox and coinsBox:GetDescendants() or {}) do
+			if d:IsA("TextLabel") then
+				coinsText = d.Text
+			end
+		end
+		check(name .. ": счётчик досчитал до 600", coinsText == "600", coinsText)
+
 		-- Анимация открытия яйца
 		Hatch.SHOW_TIME = 30
 		Hatch.Play(root, "SnowEgg", "Reindeer", true)
