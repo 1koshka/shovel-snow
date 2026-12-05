@@ -184,6 +184,10 @@ function DataService._Reconcile(data)
 	return reconcile(data, defaultData())
 end
 DataService._LoadKey = loadKey
+-- Для облачного теста: подставить данные «игрока» (любой ключ)
+function DataService._SetProfile(key, data)
+	profiles[key] = data
+end
 DataService._SaveKey = saveKey
 function DataService._SetStore(s)
 	store = s

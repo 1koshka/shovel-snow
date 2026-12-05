@@ -198,11 +198,22 @@ src/
     ToolService.lua        — модели инструментов, применение, ведро, сдача снега, скорость в сугробах
     ShopService.lua        — покупки и открытие участков
     DataService.lua        — DataStore + leaderstats
+    Analytics.lua          — аналитика Roblox: воронка обучения, монеты, свои события
   client/
     init.client.lua        — ввод, таблички участков, локальные барьеры, погода
     UI.lua                 — HUD, уведомления, магазин
     Effects.lua            — брызги снега, полёт снега, салют, метель
+    Social.lua             — «Позвать друзей», предложение добавить в избранное
 ```
+
+**Аналитика** (Creator Hub → игра → Analytics):
+- *Onboarding funnel*: шаг 1 «Joined», дальше «Bucket full», «First sale»,
+  «Wide shovel», «Backyard», «Blower». Видно, на какой цели обучения уходят новички.
+- *Economy*: монеты, приход (Sell, ZoneCleared, Task, AllTasks, Achievement,
+  DailyReward, Tutorial1–5) и траты (`BuyTool:…`, `BuyUpgrade:…`, `UnlockZone:…`,
+  `HatchEgg:…`).
+- *Custom events*: ZoneUnlocked (номер участка), Rebirth (какое по счёту),
+  InviteOpened, InviteSent (сколько друзей), FavoritePrompt, Favorited.
 
 **Как устроен снег.** Каждый участок разбит на клетки (2–4 стада). У каждой
 клетки есть глубина, и отображается она отдельной деталью, высота которой

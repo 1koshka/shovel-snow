@@ -11,6 +11,7 @@ local UI = require(script:WaitForChild("UI"))
 local Effects = require(script:WaitForChild("Effects"))
 local Sounds = require(script:WaitForChild("Sounds"))
 local Pets = require(script:WaitForChild("Pets"))
+local Social = require(script:WaitForChild("Social"))
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -247,6 +248,18 @@ end, function(key, on)
 	end
 	Remotes.SetSetting:FireServer(key, on)
 end)
+
+-- Позвать друзей и (один раз, через 10 минут) предложить избранное
+UI.OnInvite(function()
+	Social.Invite(UI.Notify)
+end)
+local favAsked = false
+Social.StartFavoriteTimer(function()
+	return favAsked or (state and state.Settings and state.Settings.FavAsked == true)
+end, function()
+	favAsked = true
+	Remotes.SetSetting:FireServer("FavAsked", true)
+end, UI.Notify)
 
 local settingsApplied = false
 local function onState(s)

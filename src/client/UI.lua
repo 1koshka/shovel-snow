@@ -72,6 +72,12 @@ local state = nil
 local shopActionFn = nil
 local settingFn = nil
 local settingButtons = {} -- [key] = { button, on }
+local inviteFn = nil
+
+-- Что делать по кнопке «Позвать друзей»
+function UI.OnInvite(fn)
+	inviteFn = fn
+end
 
 local SETTING_TEXT = {
 	Music = { on = "🎵 Музыка", off = "🎵 Музыка", short = "🎵" },
@@ -250,6 +256,25 @@ function UI.Build(onShopAction, onSetting, root)
 		end)
 	end
 
+	-- Позвать друзей (окно приглашения Roblox)
+	local inviteBtn = make("TextButton", {
+		Name = "InviteButton",
+		Size = UDim2.fromOffset(190, 34),
+		Position = UDim2.fromOffset(12, 286),
+		BackgroundColor3 = Color3.fromRGB(60, 170, 90),
+		Text = "👥 Позвать друзей",
+		TextColor3 = COLORS.text,
+		TextSize = 18,
+		Font = Enum.Font.FredokaOne,
+		Parent = gui,
+	}, { corner(12), stroke(Color3.fromRGB(20, 80, 40), 2) })
+	inviteBtn.Activated:Connect(function()
+		Sounds.Play("Click")
+		if inviteFn then
+			inviteFn()
+		end
+	end)
+
 	-- Номер версии плейса — тестировщик указывает его в отчёте
 	local versionLabel = label({
 		Name = "Version",
@@ -280,7 +305,7 @@ function UI.Build(onShopAction, onSetting, root)
 	})
 
 	-- Раскладка кнопок слева и уведомлений под размер экрана
-	local mainButtons = { shopBtn, goalsBtn, petsBtn }
+	local mainButtons = { shopBtn, goalsBtn, petsBtn, inviteBtn }
 	for _, b in ipairs(mainButtons) do
 		b.TextScaled = true
 		make("UITextSizeConstraint", { MaxTextSize = 20, Parent = b })
@@ -295,13 +320,15 @@ function UI.Build(onShopAction, onSetting, root)
 		local size = gui.AbsoluteSize
 		compact = size.Y < 500
 		if compact then
-			place(coinsBox, 12, 12, 190, 40)
-			place(loadBox, 12, 58, 190, 34)
+			place(coinsBox, 12, 12, 150, 40)
+			place(settingButtons.Music.button, 168, 12, 34, 40)
+			place(loadBox, 12, 58, 150, 34)
+			place(settingButtons.Sfx.button, 168, 58, 34, 34)
 			place(shopBtn, 12, 98, 92, 36)
 			place(goalsBtn, 110, 98, 92, 36)
 			place(petsBtn, 12, 140, 92, 36)
-			place(settingButtons.Music.button, 110, 140, 43, 36)
-			place(settingButtons.Sfx.button, 159, 140, 43, 36)
+			place(inviteBtn, 110, 140, 92, 36)
+			inviteBtn.Text = "👥 Позвать"
 			place(versionLabel, 16, 180, 80, 16)
 		else
 			place(coinsBox, 12, 12, 190, 46)
@@ -311,7 +338,9 @@ function UI.Build(onShopAction, onSetting, root)
 			place(petsBtn, 12, 202, 190, 40)
 			place(settingButtons.Music.button, 12, 248, 92, 32)
 			place(settingButtons.Sfx.button, 110, 248, 92, 32)
-			place(versionLabel, 16, 286, 80, 16)
+			place(inviteBtn, 12, 286, 190, 36)
+			inviteBtn.Text = "👥 Позвать друзей"
+			place(versionLabel, 16, 328, 80, 16)
 		end
 		paintSetting("Music")
 		paintSetting("Sfx")

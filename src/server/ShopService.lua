@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Analytics = require(script.Parent.Analytics)
 
 local ShopService = {}
 
@@ -111,7 +112,23 @@ function ShopService.Handle(player, action, id)
 	if not data or not fn or type(id) ~= "string" then
 		return false, "Ошибка"
 	end
-	return fn(player, data, id)
+	local before = data.Coins
+	local ok, msg = fn(player, data, id)
+	if ok then
+		if action == "Rebirth" then
+			Analytics.Custom(player, "Rebirth", data.Stats.Rebirths)
+		elseif data.Coins < before then
+			Analytics.Spend(player, before - data.Coins, data.Coins, action .. ":" .. id)
+		end
+		if action == "UnlockZone" then
+			for i, z in ipairs(Config.Zones) do
+				if z.Id == id then
+					Analytics.Custom(player, "ZoneUnlocked", i)
+				end
+			end
+		end
+	end
+	return ok, msg
 end
 
 function ShopService.Init(deps)

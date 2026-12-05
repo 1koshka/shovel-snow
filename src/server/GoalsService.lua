@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Analytics = require(script.Parent.Analytics)
 
 local GoalsService = {}
 
@@ -39,6 +40,7 @@ local function checkAchievements(data, events)
 			table.insert(events, {
 				Text = string.format("🏆 Достижение «%s» %d: +%s монет", a.Name, level, fmt(reward)),
 				Reward = reward,
+				Sku = "Achievement",
 			})
 		end
 		data.Achievements[a.Id] = level
@@ -88,6 +90,7 @@ function GoalsService.CheckDay(data, now)
 	table.insert(events, {
 		Text = string.format("🎁 Награда за вход, день %d: +%s монет", d.Streak, fmt(reward)),
 		Reward = reward,
+		Sku = "DailyReward",
 	})
 	if d.Streak > (data.Stats.BestStreak or 0) then
 		data.Stats.BestStreak = d.Streak
@@ -131,6 +134,7 @@ function GoalsService.Apply(data, stats, now)
 				table.insert(events, {
 					Text = string.format("✅ Задание выполнено: +%s монет", fmt(t.Reward)),
 					Reward = t.Reward,
+					Sku = "Task",
 				})
 			end
 		end
@@ -147,6 +151,7 @@ function GoalsService.Apply(data, stats, now)
 			table.insert(events, {
 				Text = string.format("🌟 Все задания дня выполнены! Бонус +%s монет", fmt(bonus)),
 				Reward = bonus,
+				Sku = "AllTasks",
 			})
 		end
 	end
@@ -163,9 +168,14 @@ local function announce(player, events)
 		return
 	end
 	local total = 0
+	local data = DataService.Get(player)
 	for _, e in ipairs(events) do
 		Remotes.Notify:FireClient(player, e.Text, "big")
 		total += e.Reward or 0
+		if data and (e.Reward or 0) > 0 then
+			Analytics.Earn(player, e.Reward, data.Coins, e.Sku == "DailyReward" and "TimedReward" or "Gameplay",
+				e.Sku or "Goal")
+		end
 	end
 	if total > 0 then
 		Remotes.Fx:FireClient(player, "coins", total)

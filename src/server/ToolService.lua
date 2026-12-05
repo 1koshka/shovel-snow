@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Analytics = require(script.Parent.Analytics)
 
 local ToolService = {}
 
@@ -230,6 +231,7 @@ function ToolService.Sell(player)
 	s.loadValue = 0
 	DataService.Changed(player)
 	refreshLoad(player)
+	Analytics.Earn(player, coins, data.Coins, "Gameplay", "Sell")
 	Remotes.Fx:FireClient(player, "sfx", "Sell")
 	Remotes.Fx:FireClient(player, "coins", coins)
 	notify(player, string.format("Снег сдан: +%d монет", coins), "good")

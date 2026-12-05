@@ -16,6 +16,7 @@ local TitleService = require(script.Parent.TitleService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local PetService = require(script.Parent.PetService)
 local TutorialService = require(script.Parent.TutorialService)
+local Analytics = require(script.Parent.Analytics)
 
 local Main = {}
 local started = nil
@@ -32,7 +33,7 @@ function Main.Start()
 	local remotesFolder = Instance.new("Folder")
 	remotesFolder.Name = "Remotes"
 	local Remotes = {}
-	for _, name in ipairs({ "UseTool", "Fx", "Notify", "OpenShop", "State", "SetSetting" }) do
+	for _, name in ipairs({ "UseTool", "Fx", "Notify", "OpenShop", "State", "SetSetting", "Track" }) do
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
 		r.Parent = remotesFolder
@@ -96,9 +97,27 @@ function Main.Start()
 	-- Настройки игрока (музыка, звуки) — сохраняются вместе с прогрессом
 	Remotes.SetSetting.OnServerEvent:Connect(function(player, key, value)
 		local data = DataService.Get(player)
-		if data and (key == "Music" or key == "Sfx") and type(value) == "boolean" then
+		if data and (key == "Music" or key == "Sfx" or key == "FavAsked") and type(value) == "boolean" then
 			data.Settings[key] = value
 		end
+	end)
+
+	-- События с клиента для аналитики (приглашения, избранное)
+	local TRACKED = { InviteOpened = true, InviteSent = true, FavoritePrompt = true, Favorited = true }
+	local trackCount = {}
+	Remotes.Track.OnServerEvent:Connect(function(player, name, value)
+		if type(name) ~= "string" or not TRACKED[name] then
+			return
+		end
+		trackCount[player] = (trackCount[player] or 0) + 1
+		if trackCount[player] > 30 then
+			return -- не даём клиенту засыпать аналитику
+		end
+		value = type(value) == "number" and math.clamp(math.floor(value), 1, 100) or 1
+		Analytics.Custom(player, name, value)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		trackCount[player] = nil
 	end)
 
 	Remotes.GetState.OnServerInvoke = function(player)
@@ -120,6 +139,7 @@ function Main.Start()
 			if data then
 				local bonus = math.floor(zone.cfg.Bonus * Config.CoinMult(data))
 				DataService.AddCoins(player, bonus)
+				Analytics.Earn(player, bonus, data.Coins, "Gameplay", "ZoneCleared")
 				Remotes.Fx:FireClient(player, "coins", bonus)
 				Remotes.Notify:FireClient(player,
 					string.format("«%s» очищен! Бонус +%d монет", zone.cfg.Name, bonus), "big")

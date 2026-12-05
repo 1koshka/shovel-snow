@@ -147,7 +147,7 @@ local ok, err = pcall(function()
 		-- Кнопки и панели слева
 		local hud = {}
 		for _, n in ipairs({ "Coins", "Load", "ShopButton", "GoalsButton", "PetsButton", "MusicToggle",
-			"SfxToggle", "Version" }) do
+			"SfxToggle", "InviteButton", "Version" }) do
 			local o = root:FindFirstChild(n)
 			check(name .. ": есть " .. n, o ~= nil)
 			table.insert(hud, o)
@@ -169,7 +169,7 @@ local ok, err = pcall(function()
 			bottom, bottom / h * 100))
 		checkTexts(name .. ", экран", root, root)
 		local sizes = {}
-		for _, n in ipairs({ "ShopButton", "GoalsButton", "PetsButton" }) do
+		for _, n in ipairs({ "ShopButton", "GoalsButton", "PetsButton", "InviteButton" }) do
 			local b = root:FindFirstChild(n)
 			table.insert(sizes, string.format("%s «%s» %d", n, b.Text, b.TextBounds.Y))
 			check(name .. ": текст кнопки " .. n .. " не мельче 12", b.TextBounds.Y >= 12, b.TextBounds.Y)
@@ -203,7 +203,7 @@ local ok, err = pcall(function()
 		end
 
 		-- Кнопки слева
-		for _, n in ipairs({ "ShopButton", "GoalsButton", "PetsButton", "MusicToggle", "SfxToggle" }) do
+		for _, n in ipairs({ "ShopButton", "GoalsButton", "PetsButton", "MusicToggle", "SfxToggle", "InviteButton" }) do
 			checkClick(name .. ", " .. n, root:FindFirstChild(n))
 		end
 

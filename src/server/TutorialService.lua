@@ -8,12 +8,17 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Analytics = require(script.Parent.Analytics)
 
 local TutorialService = {}
 
 local DataService
 local Remotes
 local fullFlag = {} -- [player] = true, если ведро уже наполнялось
+
+-- Названия шагов воронки в Creator Hub (по целям Config.Tutorial)
+local FUNNEL = { "Bucket full", "First sale", "Wide shovel", "Backyard", "Blower" }
+TutorialService.Funnel = FUNNEL
 
 -- Продвигает обучение, пока цели выполнены. Возвращает события { Text, Reward }.
 function TutorialService.Check(data, flags, silent)
@@ -28,7 +33,7 @@ function TutorialService.Check(data, flags, silent)
 		if not silent then
 			data.Coins += step.Reward
 			table.insert(events, { Text = string.format("🎯 Цель выполнена: +%d монет", step.Reward),
-				Reward = step.Reward })
+				Reward = step.Reward, Step = data.Tutorial - 1 })
 			if data.Tutorial > #steps then
 				table.insert(events, { Text = "🎓 Обучение пройдено! Дальше — задания 📋 и питомцы 🐾", Reward = 0 })
 			end
@@ -48,6 +53,11 @@ local function run(player, silent)
 		for _, e in ipairs(events) do
 			Remotes.Notify:FireClient(player, e.Text, "big")
 			total += e.Reward
+			if e.Step then
+				-- шаг 1 воронки — «зашёл», шаг N+1 — выполнена цель N
+				Analytics.Onboarding(player, e.Step + 1, FUNNEL[e.Step])
+				Analytics.Earn(player, e.Reward, data.Coins, "Onboarding", "Tutorial" .. e.Step)
+			end
 		end
 		if total > 0 then
 			Remotes.Fx:FireClient(player, "coins", total)
@@ -60,6 +70,10 @@ end
 
 function TutorialService.AddPlayer(player)
 	run(player, true)
+	local data = DataService.Get(player)
+	if data and (data.Tutorial or 1) == 1 then
+		Analytics.Onboarding(player, 1, "Joined")
+	end
 	local function onLoad()
 		local load = player:GetAttribute("Load") or 0
 		local cap = player:GetAttribute("Capacity") or math.huge
