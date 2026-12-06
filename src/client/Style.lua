@@ -228,6 +228,7 @@ function Style.closeButton(parent)
 		Size = UDim2.fromOffset(44, 44),
 		BackgroundTransparency = 1,
 		Image = Icons.close or "",
+		Modal = true, -- окно открыто — мышь свободна и в виде от первого лица
 		ScaleType = Enum.ScaleType.Fit,
 		Parent = parent,
 	})

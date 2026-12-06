@@ -70,6 +70,18 @@ test("жители на карте", function()
 		check(id .. ": закреплён", hrp and hrp.Anchored)
 		check(id .. ": есть шапка/платок", #m:GetChildren() > 18, #m:GetChildren())
 		check(id .. ": табличка с именем", m.Head:FindFirstChild("NameTag") ~= nil)
+		-- Игрок стоит перед жителем, камера за спиной игрока: между ними ничего
+		-- нет. Иначе камера уходит в вид от первого лица и прячет курсор.
+		if hrp then
+			local look = hrp.CFrame.LookVector * Vector3.new(1, 0, 1)
+			local head = hrp.Position * Vector3.new(1, 0, 1) + Vector3.new(0, 4.6, 0) + look.Unit * 6
+			local cam = head + look.Unit * 13 + Vector3.new(0, 5, 0)
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Exclude
+			rp.FilterDescendantsInstances = { workspace.Terrain, m }
+			local hit = workspace:Raycast(head, cam - head, rp)
+			check(id .. ": камере игрока свободно", hit == nil, hit and hit.Instance:GetFullName())
+		end
 		-- ноги на земле
 		local minY = math.huge
 		for _, p in ipairs(m:GetDescendants()) do
@@ -265,6 +277,7 @@ test("окно разговора на телефоне", function()
 			local bottomGap = root.AbsolutePosition.Y + root.AbsoluteSize.Y - (frame.AbsolutePosition.Y + frame.AbsoluteSize.Y)
 			check(where .. ": окно над панелью инструментов", bottomGap >= 72, bottomGap)
 			local act, bye = frame:FindFirstChild("Action"), frame:FindFirstChild("Bye")
+			check(where .. ": кнопки освобождают мышь (Modal)", act.Modal and bye.Modal)
 			if bye.Visible then
 				local gap = bye.AbsolutePosition.X - (act.AbsolutePosition.X + act.AbsoluteSize.X)
 				check(where .. ": между кнопками зазор", gap >= 14, gap)

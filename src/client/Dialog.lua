@@ -130,6 +130,11 @@ function Dialog.Build(root)
 		Name = "Action", Text = "", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.78, -28, 1, -10),
 		Size = UDim2.new(0.36, 0, 0, 38), ZIndex = 31, Parent = frame,
 	}, C.green, nil, 18)
+	-- Modal: пока окно на экране, мышь свободна, даже если камера ушла в вид
+	-- от первого лица (у стены или навеса камера прижимается к голове, Roblox
+	-- прячет курсор и кнопки окна не нажимались)
+	secondary.Modal = true
+	primary.Modal = true
 	secondary.Activated:Connect(function()
 		print("[Разговор] нажата «Пока»")
 		Sounds.Play("Click")
