@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local UI = require(script:WaitForChild("UI"))
@@ -145,6 +146,14 @@ local function startUsing(tool)
 	local jet = cfg and cfg.Kind == "Blow" and Effects.AttachBlowerEmitter(tool)
 	task.spawn(function()
 		while holding and cfg and tool.Parent == player.Character do
+			-- мышью: копаем, только пока левая кнопка правда зажата
+			local last = UserInputService:GetLastInputType()
+			if last == Enum.UserInputType.MouseButton1 or last == Enum.UserInputType.MouseMovement then
+				if not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+					holding = false
+					break
+				end
+			end
 			Remotes.UseTool:FireServer()
 			if cfg.Kind == "Scoop" then
 				-- Взмах — только рукой и корпусом. Хват (Tool.Grip) не трогаем:
@@ -169,6 +178,11 @@ end
 local function stopUsing()
 	holding = false
 end
+
+-- Окно свернули или открыли меню Roblox — кнопку уже никто не держит, но
+-- «отпускания» игра не получает. Иначе копание шло само при свёрнутой игре.
+UserInputService.WindowFocusReleased:Connect(stopUsing)
+GuiService.MenuOpened:Connect(stopUsing)
 
 local plowHintShown = false
 

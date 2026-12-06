@@ -279,4 +279,42 @@ test("конфиг", function()
 end)
 
 task.wait(0.5)
+test("снегопад не пачкает расчищенное, пока на участке работают", function()
+	local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+	local zone = SnowService.GetZone("Stadium")
+	-- половина клеток чистая, половина снежная
+	local depth0 = {}
+	for i = 1, zone.n do
+		depth0[i] = zone.depth[i]
+	end
+	local function setAll(fn)
+		for i = 1, zone.n do
+			local d = fn(i)
+			local old = zone.depth[i]
+			zone.depth[i] = d
+			if (old > Config.DirtyDepth) ~= (d > Config.DirtyDepth) then
+				zone.dirty += (d > Config.DirtyDepth) and 1 or -1
+			end
+		end
+	end
+	setAll(function(i)
+		return i % 2 == 0 and 0 or 1
+	end)
+	zone.restUntil = 0
+	zone.lastWork = os.clock()
+	local dirty0 = zone.dirty
+	for _ = 1, 30 do
+		SnowService._snowfallTick(1)
+	end
+	check("в работе: чистых клеток не меньше", zone.dirty == dirty0, string.format("%d -> %d", dirty0, zone.dirty))
+	zone.lastWork = nil
+	for _ = 1, 30 do
+		SnowService._snowfallTick(1)
+	end
+	check("без работы снег снова падает везде", zone.dirty > dirty0, string.format("%d -> %d", dirty0, zone.dirty))
+	setAll(function(i)
+		return depth0[i]
+	end)
+end)
+
 return results

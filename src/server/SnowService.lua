@@ -224,6 +224,7 @@ function SnowService.Scoop(zone, center, radius, amount, maxVolume, player)
 	end
 	if total > 0 and player then
 		zone.contributors[player] = true
+		zone.lastWork = os.clock()
 	end
 	return total
 end
@@ -259,6 +260,7 @@ function SnowService.Blow(zone, origin, look, length, halfWidth, amount, player)
 	end)
 	if total > 0 and player then
 		zone.contributors[player] = true
+		zone.lastWork = os.clock()
 	end
 	return total
 end
@@ -308,11 +310,28 @@ local function snowfallTick(dt)
 			local total = zone.cfg.Snowfall * zone.n * dt * mult
 			local k = math.max(1, math.floor(zone.n * 0.08))
 			local per = total / k
+			-- Пока на участке работают, новый снег ложится на снежные клетки,
+			-- а не на уже расчищенные: иначе большой участок не дочистить —
+			-- пока чистишь один угол, снегопад пачкает остальные. Снега
+			-- столько же, только он не портит сделанную работу.
+			local working = now - (zone.lastWork or -math.huge) < Config.WorkProtectTime
 			for _ = 1, k do
 				local i = rng:NextInteger(1, zone.n)
+				if working then
+					for _ = 1, 6 do
+						if zone.depth[i] > Config.DirtyDepth then
+							break
+						end
+						i = rng:NextInteger(1, zone.n)
+					end
+				end
 				local d = zone.depth[i]
-				if d < Config.MaxDepth then
-					setDepth(zone, i, math.min(Config.MaxDepth, d + per))
+				local cap = Config.MaxDepth
+				if working and d <= Config.DirtyDepth then
+					cap = math.min(cap, Config.DirtyDepth) -- чистая клетка остаётся чистой
+				end
+				if d < cap then
+					setDepth(zone, i, math.min(cap, d + per))
 				end
 			end
 		end
@@ -344,6 +363,8 @@ local function cleanTick()
 		end
 	end
 end
+
+SnowService._snowfallTick = snowfallTick
 
 function SnowService.Start()
 	task.spawn(function()

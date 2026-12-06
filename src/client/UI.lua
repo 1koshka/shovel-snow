@@ -910,15 +910,16 @@ function UI.RefreshShop()
 		local now, after = Config.RebirthMult(n), Config.RebirthMult(n + 1)
 		local text
 		if not ready then
-			text = "Закрыто"
+			text = "Нужен " .. need.Name
 		elseif rebirthConfirm then
 			text = "Точно?"
 		else
 			text = "Начать"
 		end
 		card(1, string.format("Перерождение %d", n + 1),
-			string.format("Монеты навсегда x%s вместо x%s. Монеты, инструменты, улучшения и участки обнулятся.%s",
-				tostring(after), tostring(now), ready and "" or (" Нужен участок " .. need.Name .. ".")),
+			(ready and "" or string.format("Сначала открой участок «%s» (%s монет). ", need.Name, price(need.Price)))
+				.. string.format("Монеты навсегда x%s вместо x%s. Монеты, инструменты, улучшения и участки обнулятся.",
+					tostring(after), tostring(now)),
 			text, ready, function()
 				if rebirthConfirm then
 					rebirthConfirm = false

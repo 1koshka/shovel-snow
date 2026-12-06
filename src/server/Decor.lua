@@ -485,13 +485,83 @@ function Decor.House(parent, pos, size, wallColor, roofColor, facing, rng)
 		Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = m })
 	snowPart({ Name = "MailSnow", Size = V(0.95, 0.25, 1.6), CFrame = at(mx, 4.15, fz - 3.4), Parent = m })
 
-	-- Сугробы у стен и кусты у крыльца
+	-- У одной стены снеговик (вместо сугробов у стен — тестировщик просил),
+	-- кусты у крыльца
+	local manSide = rng:NextNumber() < 0.5 and -1 or 1
+	if rng:NextNumber() < 0.75 then
+		Decor.Snowman(m, (at(manSide * (w / 2 + 3.2), 0, rng:NextNumber(-d / 4, d / 6))).Position,
+			(facing or 0) + rng:NextNumber(-0.6, 0.6), rng:NextNumber(0.85, 1.15), rng)
+	end
 	for _, side in ipairs({ -1, 1 }) do
-		Decor.Drift(m, (at(side * (w / 2 + 1.6), 0, rng:NextNumber(-d / 4, d / 4))).Position,
-			(facing or 0) + math.pi / 2, math.min(d * 0.7, 14), rng)
 		if rng:NextNumber() < 0.7 then
 			Decor.Bush(m, (at(doorX + side * 3.6, 0, fz - 1.2)).Position, 0.7, rng)
 		end
+	end
+	return m
+end
+
+---------------------------------------------------------------------------
+-- Снеговик во дворе: три кома, угольки, морковка, ведро или шапка, шарф,
+-- руки-веточки. Лицом в -Z после поворота yaw. Высота около 5,5 стада × k.
+---------------------------------------------------------------------------
+local SCARF_COLORS = {
+	Color3.fromRGB(214, 52, 60), Color3.fromRGB(52, 120, 214), Color3.fromRGB(60, 168, 90),
+	Color3.fromRGB(240, 170, 40), Color3.fromRGB(150, 84, 200),
+}
+
+function Decor.Snowman(parent, pos, yaw, k, rng)
+	k = k or 1
+	local m = model("Snowman", parent)
+	local base = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0)
+	local function at(x, y, z)
+		return base * CFrame.new(x * k, y * k, z * k)
+	end
+	local snow = Color3.fromRGB(246, 249, 255)
+	local function ball(name, d, y, x)
+		return part({ Name = name, Shape = Enum.PartType.Ball, Size = V(d, d, d) * k, CFrame = at(x or 0, y, 0),
+			Color = snow, Material = Enum.Material.Snow, Parent = m })
+	end
+	ball("Bottom", 2.8, 1.25)
+	ball("Middle", 2.1, 3.15)
+	local head = ball("Head", 1.55, 4.6)
+	head.CanCollide = false
+	local coal = Color3.fromRGB(28, 28, 34)
+	for _, x in ipairs({ -0.28, 0.28 }) do
+		part({ Name = "Eye", Shape = Enum.PartType.Ball, Size = V(0.22, 0.22, 0.22) * k, CFrame = at(x, 4.8, -0.68),
+			Color = coal, CanCollide = false, Parent = m })
+	end
+	for i, y in ipairs({ 2.75, 3.2, 3.65 }) do
+		local r = 1.05
+		local dz = -math.sqrt(math.max(r * r - (y - 3.15) ^ 2, 0)) + 0.05
+		part({ Name = "Button" .. i, Shape = Enum.PartType.Ball, Size = V(0.22, 0.22, 0.22) * k, CFrame = at(0, y, dz),
+			Color = coal, CanCollide = false, Parent = m })
+	end
+	part({ Name = "Nose", Shape = Enum.PartType.Cylinder, Size = V(0.7, 0.2, 0.2) * k,
+		CFrame = at(0, 4.6, -1.0) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(240, 130, 40),
+		Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = m })
+	-- на голове ведро или вязаная шапка
+	if rng:NextNumber() < 0.5 then
+		part({ Name = "Bucket", Shape = Enum.PartType.Cylinder, Size = V(0.9, 1.0, 1.0) * k,
+			CFrame = at(0.05, 5.5, 0) * CFrame.Angles(0, 0, math.rad(90 + rng:NextNumber(-12, 12))),
+			Color = Color3.fromRGB(70, 110, 170), Material = Enum.Material.Metal, CanCollide = false, Parent = m })
+	else
+		local hat = SCARF_COLORS[rng:NextInteger(1, #SCARF_COLORS)]
+		part({ Name = "Hat", Shape = Enum.PartType.Ball, Size = V(1.3, 0.8, 1.3) * k, CFrame = at(0, 5.15, 0.02),
+			Color = hat, Material = Enum.Material.Fabric, CanCollide = false, Parent = m })
+		part({ Name = "Pompom", Shape = Enum.PartType.Ball, Size = V(0.4, 0.4, 0.4) * k, CFrame = at(0, 5.6, 0.02),
+			Color = snow, Material = Enum.Material.Fabric, CanCollide = false, Parent = m })
+	end
+	local scarf = SCARF_COLORS[rng:NextInteger(1, #SCARF_COLORS)]
+	part({ Name = "Scarf", Shape = Enum.PartType.Cylinder, Size = V(0.35, 1.7, 1.7) * k,
+		CFrame = at(0, 3.95, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = scarf, Material = Enum.Material.Fabric,
+		CanCollide = false, Parent = m })
+	part({ Name = "ScarfEnd", Size = V(0.4, 1.0, 0.14) * k, CFrame = at(0.4, 3.4, -0.85) * CFrame.Angles(math.rad(-10), 0, math.rad(-6)),
+		Color = scarf, Material = Enum.Material.Fabric, CanCollide = false, Parent = m })
+	local wood = Color3.fromRGB(110, 72, 44)
+	for _, sx in ipairs({ -1, 1 }) do
+		part({ Name = "Arm", Shape = Enum.PartType.Cylinder, Size = V(1.8, 0.14, 0.14) * k,
+			CFrame = at(sx * 1.75, 3.5, 0) * CFrame.Angles(0, 0, math.rad(sx * rng:NextNumber(20, 35))), Color = wood,
+			Material = Enum.Material.Wood, CanCollide = false, Parent = m })
 	end
 	return m
 end

@@ -63,26 +63,32 @@ local function keyFor(player)
 	return "player_" .. player.UserId
 end
 
+-- Таблица игроков Roblox показывает столбцы в том порядке, в каком значения
+-- пришли к клиенту. Если папка приходит сразу со всеми значениями, порядок
+-- бывает любым (у тестировщика «Монеты» и «Снег» менялись местами). Поэтому
+-- сначала папка, потом значения по одному: Монеты, Снег, Перерождения.
 local function makeLeaderstats(player, data)
 	local ls = Instance.new("Folder")
 	ls.Name = "leaderstats"
-
-	local coins = Instance.new("IntValue")
-	coins.Name = "Монеты"
-	coins.Value = math.floor(data.Coins)
-	coins.Parent = ls
-
-	local snow = Instance.new("IntValue")
-	snow.Name = "Снег"
-	snow.Value = math.floor(data.TotalSnow)
-	snow.Parent = ls
-
-	local reb = Instance.new("IntValue")
-	reb.Name = "Перерождения"
-	reb.Value = data.Stats and data.Stats.Rebirths or 0
-	reb.Parent = ls
-
 	ls.Parent = player
+
+	local function stat(name, value, primary)
+		local v = Instance.new("IntValue")
+		v.Name = name
+		v.Value = value
+		if primary then
+			local p = Instance.new("BoolValue")
+			p.Name = "IsPrimary" -- по нему таблица сортирует игроков
+			p.Value = true
+			p.Parent = v
+		end
+		v.Parent = ls
+		task.wait() -- следующий столбец придёт отдельно, после этого
+		return v
+	end
+	stat("Монеты", math.floor(data.Coins), true)
+	stat("Снег", math.floor(data.TotalSnow))
+	stat("Перерождения", data.Stats and data.Stats.Rebirths or 0)
 end
 
 local function refreshLeaderstats(player, data)
@@ -90,9 +96,17 @@ local function refreshLeaderstats(player, data)
 	if not ls then
 		return
 	end
-	ls["Монеты"].Value = math.floor(data.Coins)
-	ls["Снег"].Value = math.floor(data.TotalSnow)
-	ls["Перерождения"].Value = data.Stats.Rebirths or 0
+	-- значения появляются по одному (см. makeLeaderstats)
+	local c, sn, r = ls:FindFirstChild("Монеты"), ls:FindFirstChild("Снег"), ls:FindFirstChild("Перерождения")
+	if c then
+		c.Value = math.floor(data.Coins)
+	end
+	if sn then
+		sn.Value = math.floor(data.TotalSnow)
+	end
+	if r then
+		r.Value = data.Stats.Rebirths or 0
+	end
 end
 
 ---------------------------------------------------------------------------
