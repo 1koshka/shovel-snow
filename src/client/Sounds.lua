@@ -3,6 +3,7 @@
 --   Sounds.Play("Coins")            — обычный (не в мире) звук
 --   Sounds.PlayAt("Scoop", pos)     — звук в точке мира, тише издалека
 --   Sounds.SetBlowing(true/false)   — мотор своего снегоуборщика
+--   Sounds.Loop("Engine", part)     — зацикленный звук на детали (мотор техники)
 --   Sounds.SetBlizzard(true/false)  — ветер громче в метель
 --   Sounds.SetMusic(on), Sounds.SetSfx(on)
 
@@ -110,6 +111,22 @@ function Sounds.PlayAt(name, pos)
 		att:Destroy()
 	end)
 	playOnce(s, 0.1)
+end
+
+-- Зацикленный звук, привязанный к детали в мире (мотор техники).
+-- Громкость и высоту дальше меняет вызывающий.
+function Sounds.Loop(name, parent, range)
+	local def = Config.Sounds[name]
+	if not def or not parent then
+		return nil
+	end
+	local s = newSound(def.Ids[1], 0, parent)
+	s.Looped = true
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 10
+	s.RollOffMaxDistance = range or def.Range or 90
+	s:Play()
+	return s
 end
 
 ---------------------------------------------------------------------------

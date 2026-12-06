@@ -8,6 +8,7 @@ local Lighting = game:GetService("Lighting")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
 local Props = require(script.Parent.Props)
 local Decor = require(script.Parent.Decor)
+local Mountain = require(script.Parent.Mountain)
 
 local WorldBuilder = {}
 
@@ -469,6 +470,8 @@ local groundStyles = {
 	Asphalt = { Material = Enum.Material.Asphalt, Color = Color3.fromRGB(62, 62, 68) },
 	Cobble = { Material = Enum.Material.Cobblestone, Color = Color3.fromRGB(135, 128, 120) },
 	Concrete = { Material = Enum.Material.Concrete, Color = Color3.fromRGB(150, 150, 155) },
+	Ice = { Material = Enum.Material.Ice, Color = Color3.fromRGB(170, 214, 240) },
+	Wood = { Material = Enum.Material.WoodPlanks, Color = Color3.fromRGB(150, 108, 72) },
 }
 
 -- Возвращает min/max углы участка в плоскости XZ.
@@ -478,15 +481,28 @@ function WorldBuilder.ZoneBounds(cfg)
 	return c - half, c + half
 end
 
--- Сторона участка, обращённая к центру карты (там табличка и вход).
+-- Сторона участка со входом (табличка, ворота, контейнер). По умолчанию —
+-- та, что обращена к центру своего места. Возвращает { axis, at, out }:
+-- граница по оси axis ("X"/"Z") на координате at, «наружу» = out (±1).
 local function frontInfo(cfg)
 	local minC, maxC = WorldBuilder.ZoneBounds(cfg)
-	if cfg.Center.Z < 0 then
-		return maxC.Z, 1 -- передняя граница z = max, «наружу» = +Z
-	else
-		return minC.Z, -1
+	local f = cfg.Front
+	if not f then
+		local region = Config.GetRegion(cfg.Region or "Town")
+		local rz = region and region.Center.Z or 0
+		f = cfg.Center.Z < rz and "+Z" or "-Z"
 	end
+	local axis = f:sub(2, 2)
+	local out = f:sub(1, 1) == "+" and 1 or -1
+	local at
+	if axis == "Z" then
+		at = out > 0 and maxC.Z or minC.Z
+	else
+		at = out > 0 and maxC.X or minC.X
+	end
+	return { axis = axis, at = at, out = out }
 end
+WorldBuilder.FrontInfo = frontInfo
 
 local function buildZone(zonesFolder, cfg)
 	local folder = Instance.new("Folder")
@@ -528,8 +544,18 @@ local function buildZone(zonesFolder, cfg)
 	end
 
 	-- Табличка
-	local frontZ, out = frontInfo(cfg)
-	local signPos = Vector3.new(minC.X + 3, 0, frontZ + out * 2.5)
+	local front = frontInfo(cfg)
+	local out = front.out
+	local alongZ = front.axis == "Z"
+	-- точка на линии входа: along — вдоль границы, off — наружу от неё
+	local function onFront(along, off)
+		if alongZ then
+			return Vector3.new(along, 0, front.at + out * off)
+		end
+		return Vector3.new(front.at + out * off, 0, along)
+	end
+	local outDir = alongZ and Vector3.new(0, 0, out) or Vector3.new(out, 0, 0)
+	local signPos = alongZ and onFront(minC.X + 3, 2.5) or onFront(minC.Z + 3, 2.5)
 	part({
 		Name = "SignPost",
 		Size = Vector3.new(0.5, 5, 0.5),
@@ -541,7 +567,7 @@ local function buildZone(zonesFolder, cfg)
 	local sign = part({
 		Name = "Sign",
 		Size = Vector3.new(6, 2.5, 0.3),
-		CFrame = CFrame.lookAt(signPos + Vector3.new(0, 5.5, 0), signPos + Vector3.new(0, 5.5, out * 10)),
+		CFrame = CFrame.lookAt(signPos + Vector3.new(0, 5.5, 0), signPos + Vector3.new(0, 5.5, 0) + outDir * 10),
 		Color = Color3.fromRGB(70, 45, 30),
 		Material = Enum.Material.Wood,
 		Parent = folder,
@@ -549,7 +575,7 @@ local function buildZone(zonesFolder, cfg)
 	surfaceText(sign, Enum.NormalId.Front, cfg.Name, Color3.fromRGB(255, 240, 210))
 
 	-- Контейнер для снега у входа
-	buildDumpster(folder, Vector3.new(maxC.X - 4, 0, frontZ + out * 4))
+	buildDumpster(folder, alongZ and onFront(maxC.X - 4, 4) or onFront(maxC.Z - 4, 4))
 
 	-- Барьер платных участков: невидимые стены (держат игрока) и низкая
 	-- ограда из неровных ледяных глыб, у входа две ледяные колонны и замок.
@@ -565,7 +591,7 @@ local function buildZone(zonesFolder, cfg)
 		}
 		for i, w in ipairs(walls) do
 			local wall = part({
-				Name = i == (out > 0 and 2 or 1) and "Gate" or "Wall",
+				Name = i == (alongZ and (out > 0 and 2 or 1) or (out > 0 and 4 or 3)) and "Gate" or "Wall",
 				Size = w[1],
 				CFrame = CFrame.new(w[2]),
 				Transparency = 1,
@@ -608,7 +634,10 @@ local function buildZone(zonesFolder, cfg)
 			})
 			cap:SetAttribute("LockedT", 0)
 		end
-		local gateMid = Vector3.new(cfg.Center.X, 0, frontZ)
+		local gateMid = alongZ and onFront(cfg.Center.X, 0) or onFront(cfg.Center.Z, 0)
+		-- направление вдоль ворот
+		local gateAlong = alongZ and Vector3.new(1, 0, 0) or Vector3.new(0, 0, 1)
+		local gateTurn = alongZ and CFrame.identity or CFrame.Angles(0, math.rad(90), 0)
 		local function side(a, b)
 			local dir = b - a
 			local len = dir.Magnitude
@@ -633,7 +662,7 @@ local function buildZone(zonesFolder, cfg)
 			local col = part({
 				Name = "IcePillar",
 				Size = Vector3.new(2.2, 9, 2.2),
-				CFrame = CFrame.new(gateMid + Vector3.new(sx * 3.4, 4.3, 0)) * CFrame.Angles(0, math.rad(45), 0),
+				CFrame = CFrame.new(gateMid + gateAlong * (sx * 3.4) + Vector3.new(0, 4.3, 0)) * CFrame.Angles(0, math.rad(45), 0),
 				Color = Color3.fromRGB(160, 214, 255),
 				Material = Enum.Material.Ice,
 				Transparency = 0.08,
@@ -645,7 +674,7 @@ local function buildZone(zonesFolder, cfg)
 				Name = "IceTip",
 				Shape = Enum.PartType.Ball,
 				Size = Vector3.new(2.4, 2.4, 2.4),
-				CFrame = CFrame.new(gateMid + Vector3.new(sx * 3.4, 9.2, 0)),
+				CFrame = CFrame.new(gateMid + gateAlong * (sx * 3.4) + Vector3.new(0, 9.2, 0)),
 				Color = Color3.fromRGB(244, 248, 255),
 				Material = Enum.Material.Snow,
 				CanCollide = false,
@@ -660,7 +689,7 @@ local function buildZone(zonesFolder, cfg)
 				Name = "Chain",
 				Shape = Enum.PartType.Ball,
 				Size = Vector3.new(0.45, 0.45, 0.45),
-				CFrame = CFrame.new(gateMid + Vector3.new(x, y, 0)),
+				CFrame = CFrame.new(gateMid + gateAlong * x + Vector3.new(0, y, 0)),
 				Color = Color3.fromRGB(90, 96, 108),
 				Material = Enum.Material.Metal,
 				CanCollide = false,
@@ -668,7 +697,7 @@ local function buildZone(zonesFolder, cfg)
 			})
 			link:SetAttribute("LockedT", 0)
 		end
-		local lockCf = CFrame.new(gateMid + Vector3.new(0, 4.4, 0))
+		local lockCf = CFrame.new(gateMid + Vector3.new(0, 4.4, 0)) * gateTurn
 		local body = part({ Name = "Padlock", Size = Vector3.new(1.6, 1.3, 0.6), CFrame = lockCf,
 			Color = Color3.fromRGB(240, 190, 60), Material = Enum.Material.Metal, CanCollide = false, Parent = barrier })
 		body:SetAttribute("LockedT", 0)
@@ -777,6 +806,7 @@ local function christmasTree(parent, pos, rng)
 end
 
 function WorldBuilder.Build()
+	Decor.ResetTerrain()
 	buildLighting()
 	Props.Load()
 	local rng = Random.new(2026)
@@ -905,9 +935,41 @@ function WorldBuilder.Build()
 		return true
 	end
 
+	-- Остановка автобуса в горный посёлок (у дороги рядом с хабом)
+	local H = {
+		part = part, model = model, surfaceText = surfaceText, prompt = prompt, buildTruck = buildTruck,
+		bench = bench, crate = crate, stall = stall, zoneBounds = WorldBuilder.ZoneBounds,
+	}
+	Mountain.BusStop(map, H, Vector3.new(36, 0, -7), 0, "Mountain", "Town")
+
 	-- Рельеф, лес, камни
 	Decor.Terrain(PLAY, free, rng)
 	Decor.Scatter(map, PLAY, free, rng)
+
+	-- Горный посёлок: сначала рельеф (опоры подъёмника встают на склон), потом постройки
+	local MP = Mountain.PLAY
+	Decor.Terrain(MP, function()
+		return false
+	end, rng, {
+		fill = { Vector3.new(2016, -8, 64), Vector3.new(1344, 12, 1408) },
+		bounds = { x0 = 1344, x1 = 2688, z0 = -640, z1 = 768 },
+		mounds = 0,
+	})
+	local mountainRoot = Mountain.Build(map, H, rng)
+	local function freeM(p, r)
+		if not Mountain.Free(p, r, WorldBuilder.ZoneBounds) then
+			return false
+		end
+		for _, hit in ipairs(workspace:GetPartBoundsInBox(CFrame.new(p.X, 12, p.Z), Vector3.new(r * 2, 26, r * 2), overlap)) do
+			if hit.Name ~= "Ground" then
+				return false
+			end
+		end
+		return true
+	end
+	Decor.AddMounds(MP, freeM, rng, 14)
+	Decor.Scatter(mountainRoot, MP, freeM, rng, { name = "MountainNature", clusters = 12, singles = 24, edge = 300,
+		maxY = 90 })
 
 	-- Отвалы снега вдоль главной дороги (с разрывами, чтобы можно было перейти)
 	local piles = model("RoadPiles", map)
@@ -916,7 +978,8 @@ function WorldBuilder.Build()
 	end
 	for x = -248, 248, 13 do
 		local px = x + rng:NextNumber(-2, 2)
-		if rng:NextNumber() < 0.6 and math.abs(px) > 40 then
+		local busStop = px > 20 and px < 54 -- там остановка автобуса
+		if rng:NextNumber() < 0.6 and math.abs(px) > 40 and not busStop then
 			Decor.Drift(piles, Vector3.new(px, 0, -6.6 + rng:NextNumber(-0.4, 0.4)), rng:NextNumber(-0.08, 0.08),
 				rng:NextNumber(8, 13), rng)
 		end

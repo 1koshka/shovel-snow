@@ -17,6 +17,8 @@ local Style = require(script:WaitForChild("Style"))
 local Backpacks = require(script:WaitForChild("Backpacks"))
 local Motion = require(script:WaitForChild("Motion"))
 local Ambient = require(script:WaitForChild("Ambient"))
+local VehicleFx = require(script:WaitForChild("VehicleFx"))
+local Dialog = require(script:WaitForChild("Dialog"))
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -153,6 +155,10 @@ local function startUsing(tool)
 	end
 	loopRunning = true
 	local cfg = Config.GetTool(tool:GetAttribute("ToolId"))
+	if cfg and cfg.Kind == "Plow" then
+		loopRunning = false -- техника собирает снег сама, кликать не нужно
+		return
+	end
 	local jet = cfg and cfg.Kind == "Blow" and Effects.AttachBlowerEmitter(tool)
 	task.spawn(function()
 		while holding and cfg and tool.Parent == player.Character do
@@ -179,7 +185,13 @@ local function stopUsing()
 	holding = false
 end
 
+local plowHintShown = false
+
 local function hookTool(tool)
+	if tool:IsA("Tool") and tool:GetAttribute("Kind") == "Plow" and not plowHintShown then
+		plowHintShown = true
+		UI.Notify("Просто езжай по снегу: отвал соберёт его сам, а у грузовика машина сдаст снег", "info", "tools")
+	end
 	if not tool:IsA("Tool") or tool:GetAttribute("Hooked") then
 		return
 	end
@@ -285,6 +297,7 @@ local function onState(s)
 		UI.SetSettings(s.Settings)
 	end
 	UI.SetState(s)
+	Dialog.SetState(s)
 	applyZoneLocks()
 end
 
@@ -335,6 +348,8 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, a, b, c)
 	elseif kind == "throw" then
 		Effects.Throw(a, b, c)
 		task.delay(math.clamp((b - a).Magnitude / 35, 0.4, 1.3), Sounds.PlayAt, "Land", b)
+	elseif kind == "travel" then
+		UI.Travel(a)
 	elseif kind == "cleared" then
 		Effects.Cleared(a, b)
 		Sounds.PlayAt("Cleared", a)
@@ -394,6 +409,9 @@ Sounds.Start()
 Pets.Start()
 Backpacks.Start()
 Motion.Start()
+VehicleFx.Start()
+Dialog.Build()
+Dialog.Start(Remotes:WaitForChild("Quest"), UI.Notify)
 task.spawn(Ambient.Start) -- ждёт карту и снеговика
 workspace:GetAttributeChangedSignal("Blizzard"):Connect(function()
 	local on = workspace:GetAttribute("Blizzard") == true

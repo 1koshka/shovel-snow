@@ -46,7 +46,7 @@ end
 ---------------------------------------------------------------------------
 local terrain = workspace.Terrain
 
-local PLAY = nil -- прямоугольник игры, задаётся в Decor.Terrain
+local PLAYS = {} -- прямоугольники игры (город, горный посёлок), задаются в Decor.Terrain
 local mounds = {} -- пологие бугры внутри карты: { x, z, cy, r }
 
 local function smooth(e0, e1, x)
@@ -64,21 +64,36 @@ local function fbm(x, z, seed)
 	return v -- примерно от -1 до 1
 end
 
--- Высота холмов за краем игровой зоны (внутри зоны 0)
+-- Высота холмов за краем игровой зоны (внутри зоны 0). Считаем от
+-- ближайшей области; у горного посёлка горы выше (play.mountains).
 local function edgeHeight(x, z)
-	if not PLAY then
+	local d, play = math.huge, nil
+	for _, p in ipairs(PLAYS) do
+		local dx = math.max(p.minX - x, 0, x - p.maxX)
+		local dz = math.max(p.minZ - z, 0, z - p.maxZ)
+		local dd = math.sqrt(dx * dx + dz * dz)
+		if dd < d then
+			d, play = dd, p
+		end
+	end
+	if not play or d <= 0 then
 		return 0
 	end
-	local dx = math.max(PLAY.minX - x, 0, x - PLAY.maxX)
-	local dz = math.max(PLAY.minZ - z, 0, z - PLAY.maxZ)
-	local d = math.sqrt(dx * dx + dz * dz)
-	if d <= 0 then
-		return 0
-	end
+	local k = play.mountains or 1
 	local n = fbm(x / 110, z / 110, 3.7) * 0.5 + 0.5
-	local near = smooth(4, 70, d) * (10 + 30 * n)
-	local far = smooth(110, 380, d) * (40 + 90 * (fbm(x / 260, z / 260, 9.1) * 0.5 + 0.5))
+	local near = smooth(4, 70, d) * (10 + 30 * n) * math.sqrt(k)
+	local far = smooth(110, 380, d) * (40 + 90 * (fbm(x / 260, z / 260, 9.1) * 0.5 + 0.5)) * k
+	-- отдельные пики у гор
+	if k > 1 then
+		far += smooth(60, 300, d) * math.max(0, fbm(x / 90, z / 90, 5.3)) * 70 * (k - 1)
+	end
 	return near + far
+end
+
+-- Забыть области (перед новой сборкой мира)
+function Decor.ResetTerrain()
+	table.clear(PLAYS)
+	table.clear(mounds)
 end
 
 -- Высота земли в точке (считается по формуле, без лучей)
@@ -96,10 +111,11 @@ end
 -- Поверхность рельефа рисуется на 2 стада выше верха заливки, поэтому
 -- заливка ровной земли идёт до y = -2, а занятость вокселя (центр c) = (H - c) / 4.
 local R = 4
-local function writeHills()
-	local x0, x1 = -704, 704
-	local z0, z1 = -640, 768
+local function writeHills(play, bounds)
+	local x0, x1 = bounds.x0, bounds.x1
+	local z0, z1 = bounds.z0, bounds.z1
 	local CH = 64
+	local PLAY = play
 	for cx = x0, x1 - 1, CH do
 		for cz = z0, z1 - 1, CH do
 			local inside = cx >= PLAY.minX and cx + CH <= PLAY.maxX and cz >= PLAY.minZ and cz + CH <= PLAY.maxZ
@@ -142,15 +158,26 @@ local function writeHills()
 end
 
 -- Ровная снежная земля до горизонта, холмы и горы за краем карты, пологие бугры внутри.
--- play = { minX, maxX, minZ, maxZ } — где игра; free(pos, r) — можно ли тут бугор.
-function Decor.Terrain(play, free, rng)
-	PLAY = play
-	table.clear(mounds)
+-- play = { minX, maxX, minZ, maxZ, mountains? } — где игра; free(pos, r) — можно ли тут бугор.
+-- opts.fill = { center, size } — заливка ровной земли; opts.bounds = { x0, x1, z0, z1 } —
+-- где писать холмы (кратно 64); opts.mounds — сколько бугров.
+function Decor.Terrain(play, free, rng, opts)
+	opts = opts or {}
+	table.insert(PLAYS, play)
+	if #PLAYS == 1 then
+		table.clear(mounds)
+	end
 	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromRGB(238, 243, 252))
-	terrain:FillBlock(CFrame.new(0, -8, 64), V(1408, 12, 1408), Enum.Material.Snow) -- поверхность на y = 0
-	writeHills()
+	local fill = opts.fill or { V(0, -8, 64), V(1408, 12, 1408) }
+	terrain:FillBlock(CFrame.new(fill[1]), fill[2], Enum.Material.Snow) -- поверхность на y = 0
+	writeHills(play, opts.bounds or { x0 = -704, x1 = 704, z0 = -640, z1 = 768 })
+	Decor.AddMounds(play, free, rng, opts.mounds or 34)
+end
+
+-- Пологие бугры внутри области (там, где free(pos, r) разрешает)
+function Decor.AddMounds(play, free, rng, want)
 	local placed, tries = 0, 0
-	while placed < 34 and tries < 1500 do
+	while placed < want and tries < 1500 do
 		tries += 1
 		local r = rng:NextNumber(7, 15)
 		local pos = V(rng:NextNumber(play.minX, play.maxX), 0, rng:NextNumber(play.minZ, play.maxZ))
@@ -535,9 +562,10 @@ end
 ---------------------------------------------------------------------------
 -- Лес и мелочи: ёлки группами, камни, кусты, по краю карты на холмах
 ---------------------------------------------------------------------------
-function Decor.Scatter(parent, play, free, rng)
+function Decor.Scatter(parent, play, free, rng, opts)
+	opts = opts or {}
 	local folder = Instance.new("Folder")
-	folder.Name = "Nature"
+	folder.Name = opts.name or "Nature"
 	folder.Parent = parent
 	local count = { pines = 0, rocks = 0 }
 	local function pineAt(x, z, scale)
@@ -546,7 +574,7 @@ function Decor.Scatter(parent, play, free, rng)
 	end
 	-- Группы ёлок внутри карты
 	local clusters, tries = 0, 0
-	while clusters < 16 and tries < 800 do
+	while clusters < (opts.clusters or 16) and tries < 800 do
 		tries += 1
 		local c = V(rng:NextNumber(play.minX, play.maxX), 0, rng:NextNumber(play.minZ, play.maxZ))
 		if free(c, 8) then
@@ -570,7 +598,7 @@ function Decor.Scatter(parent, play, free, rng)
 	-- Одиночные ёлки, камни, кусты
 	tries = 0
 	local singles = 0
-	while singles < 40 and tries < 1500 do
+	while singles < (opts.singles or 40) and tries < 1500 do
 		tries += 1
 		local p = V(rng:NextNumber(play.minX, play.maxX), 0, rng:NextNumber(play.minZ, play.maxZ))
 		if free(p, 4) then
@@ -590,7 +618,8 @@ function Decor.Scatter(parent, play, free, rng)
 	-- Лес на холмах по краю: густо, ёлки крупнее
 	local edge = 0
 	tries = 0
-	while edge < 260 and tries < 6000 do
+	local maxY = opts.maxY or 45
+	while edge < (opts.edge or 260) and tries < 6000 do
 		tries += 1
 		local x = rng:NextNumber(play.minX - 120, play.maxX + 120)
 		local z = rng:NextNumber(play.minZ - 120, play.maxZ + 120)
@@ -598,7 +627,7 @@ function Decor.Scatter(parent, play, free, rng)
 		-- гуще у подножия, реже выше; растут пятнами
 		if not inside and math.noise(x / 40, z / 40, 1.3) > -0.1 and free(V(x, 0, z), 3) then
 			local y = Decor.GroundY(x, z)
-			if y < 45 then
+			if y < maxY then
 				Decor.Pine(folder, V(x, y, z), rng:NextNumber(1.0, 1.9), rng)
 				count.pines += 1
 				edge += 1

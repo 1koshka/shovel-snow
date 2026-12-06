@@ -7,6 +7,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Analytics = require(script.Parent.Analytics)
+local Vehicles = require(script.Parent.Vehicles)
 
 local ToolService = {}
 
@@ -130,6 +131,138 @@ local function buildBlower(cfg)
 	return tool
 end
 
+---------------------------------------------------------------------------
+-- Техника (Kind = "Plow"). Инструмент без ручки: когда его берут в руки,
+-- к персонажу приваривается машина, персонаж садится за руль и становится
+-- выше (HipHeight), машина сама собирает снег перед отвалом.
+---------------------------------------------------------------------------
+local SIT_FALLBACK = {
+	[Enum.HumanoidRigType.R15] = "rbxassetid://2506281703",
+	[Enum.HumanoidRigType.R6] = "rbxassetid://178130996",
+}
+
+local function sitAnimationId(char, hum)
+	local animate = char:FindFirstChild("Animate")
+	local sit = animate and animate:FindFirstChild("sit")
+	local anim = sit and sit:FindFirstChildOfClass("Animation")
+	if anim and anim.AnimationId ~= "" then
+		return anim.AnimationId
+	end
+	return SIT_FALLBACK[hum.RigType]
+end
+
+-- Высота HumanoidRootPart над землёй, когда персонаж просто стоит
+local function standHeight(hum, hrp)
+	if hum.RigType == Enum.HumanoidRigType.R15 then
+		return hum.HipHeight + hrp.Size.Y / 2
+	end
+	return hum.HipHeight + 3
+end
+
+function ToolService.UnmountVehicle(char)
+	local model = char and char:FindFirstChild("Vehicle")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if model then
+		model:Destroy()
+	end
+	if hum then
+		local base = hum:GetAttribute("BaseHipHeight")
+		if base then
+			hum.HipHeight = base
+			hum:SetAttribute("BaseHipHeight", nil)
+		end
+		local jp, jh = hum:GetAttribute("BaseJumpPower"), hum:GetAttribute("BaseJumpHeight")
+		if jp then
+			hum.JumpPower = jp
+			hum.JumpHeight = jh
+			hum:SetAttribute("BaseJumpPower", nil)
+			hum:SetAttribute("BaseJumpHeight", nil)
+		end
+		local animator = hum:FindFirstChildOfClass("Animator")
+		if animator then
+			for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+				if track.Name == "DriveSit" then
+					track:Stop(0.2)
+				end
+			end
+		end
+	end
+end
+
+function ToolService.MountVehicle(char, id)
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	if not hum or not hrp then
+		return nil
+	end
+	ToolService.UnmountVehicle(char)
+	local model = Vehicles.Build(id)
+	if not model then
+		return nil
+	end
+	local stand = standHeight(hum, hrp)
+	local driver = model:GetAttribute("Driver")
+	local lift = math.max(0, driver - stand)
+	local root = model.PrimaryPart
+	local offset = CFrame.new(0, -driver, 0)
+	model:PivotTo(hrp.CFrame * CFrame.new(0, lift, 0) * offset)
+	local weld = Instance.new("Weld")
+	weld.Name = "VehicleWeld"
+	weld.Part0 = hrp
+	weld.Part1 = root
+	weld.C0 = offset
+	weld.Parent = root
+	model.Parent = char
+	CollectionService:AddTag(model, "Vehicle")
+
+	hum:SetAttribute("BaseHipHeight", hum.HipHeight)
+	hum.HipHeight = hum.HipHeight + lift
+	hum:SetAttribute("BaseJumpPower", hum.JumpPower)
+	hum:SetAttribute("BaseJumpHeight", hum.JumpHeight)
+	hum.JumpPower = 0
+	hum.JumpHeight = 0
+
+	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
+	local animId = sitAnimationId(char, hum)
+	if animId then
+		local anim = Instance.new("Animation")
+		anim.Name = "DriveSit"
+		anim.AnimationId = animId
+		local ok, track = pcall(function()
+			return animator:LoadAnimation(anim)
+		end)
+		if ok and track then
+			track.Name = "DriveSit"
+			track.Priority = Enum.AnimationPriority.Action4
+			track.Looped = true
+			track:Play(0.15)
+		end
+	end
+	return model
+end
+
+function ToolService.BuildVehicleTool(cfg)
+	local tool = Instance.new("Tool")
+	tool.Name = cfg.Name
+	tool.ToolTip = cfg.Desc
+	tool.CanBeDropped = false
+	tool.RequiresHandle = false
+	tool:SetAttribute("ToolId", cfg.Id)
+	tool:SetAttribute("Kind", cfg.Kind)
+	tool.Equipped:Connect(function()
+		local char = tool.Parent
+		if char and char:FindFirstChildOfClass("Humanoid") then
+			ToolService.MountVehicle(char, cfg.Model)
+			local player = Players:GetPlayerFromCharacter(char)
+			if player then
+				ToolService.RefreshLoad(player)
+			end
+		end
+	end)
+	-- снимает машину обработчик ChildRemoved у персонажа (см. AddPlayer)
+	return tool
+end
+
 function ToolService.MakeTool(id)
 	local cfg = Config.GetTool(id)
 	if not cfg then
@@ -137,6 +270,8 @@ function ToolService.MakeTool(id)
 	end
 	if cfg.Kind == "Scoop" then
 		return buildShovel(cfg, id ~= "Shovel")
+	elseif cfg.Kind == "Plow" then
+		return ToolService.BuildVehicleTool(cfg)
 	else
 		return buildBlower(cfg)
 	end
@@ -174,9 +309,23 @@ end
 ---------------------------------------------------------------------------
 -- Ведро
 ---------------------------------------------------------------------------
+-- Инструмент в руках игрока и его настройки (или nil)
+local function heldTool(player)
+	local char = player.Character
+	local tool = char and char:FindFirstChildOfClass("Tool")
+	local id = tool and tool:GetAttribute("ToolId")
+	return tool, id and Config.GetTool(id)
+end
+
+-- Вместимость: рюкзак, а в технике — бункер (рюкзак × Hopper)
 local function capacityOf(player)
 	local data = DataService.Get(player)
-	return Config.Capacity(data and data.Upgrades.Capacity or 0)
+	local cap = Config.Capacity(data and data.Upgrades.Capacity or 0)
+	local _, cfg = heldTool(player)
+	if cfg and cfg.Kind == "Plow" then
+		cap = cap * cfg.Hopper
+	end
+	return cap
 end
 
 local function refreshLoad(player)
@@ -188,9 +337,13 @@ local function refreshLoad(player)
 	player:SetAttribute("Load", math.floor(s.load * 10 + 0.5) / 10)
 	player:SetAttribute("Capacity", cap)
 
-	-- Снег на лопатах
+	-- Снег на лопатах и в технике
 	local frac = math.clamp(s.load / cap, 0, 1)
 	local char = player.Character
+	local vehicle = char and char:FindFirstChild("Vehicle")
+	if vehicle then
+		Vehicles.ShowLoad(vehicle, frac)
+	end
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	for _, container in ipairs({ char, backpack }) do
 		if container then
@@ -252,6 +405,44 @@ local function zoneUnlocked(player, zone)
 	return data and data.Zones[zone.id] == true
 end
 
+-- Лопата и техника: снег перед игроком в рюкзак/бункер. Возвращает объём.
+local function scoopAt(player, s, cfg, origin, look, blizzardMult, now)
+	local plow = cfg.Kind == "Plow"
+	local cap = capacityOf(player)
+	local room = cap - s.load
+	if room <= 0.01 then
+		if now - s.lastFullNotice > (plow and 8 or 3) then
+			s.lastFullNotice = now
+			notify(player, plow and "Бункер полный. Подъезжай к грузовику или контейнеру"
+				or "Рюкзак полный. Неси снег снеговику или в контейнер", "warn", "backpack")
+		end
+		return 0
+	end
+	local center = origin + look * cfg.Reach
+	local zone = SnowService.ZoneAt(center, cfg.Radius) or SnowService.ZoneAt(origin)
+	if not zone then
+		return 0
+	end
+	if not zoneUnlocked(player, zone) then
+		if now - (s.lastLockNotice or 0) > (plow and 6 or 0) then
+			s.lastLockNotice = now
+			notify(player, "Участок закрыт. Открыть можно у ворот", "warn", "lock")
+		end
+		return 0
+	end
+	local vol = SnowService.Scoop(zone, center, cfg.Radius, cfg.Amount, room, player)
+	if vol > 0 then
+		s.load = s.load + vol
+		s.loadValue = s.loadValue + vol * zone.cfg.SnowValue * blizzardMult
+		refreshLoad(player)
+		Remotes.Fx:FireAllClients("scoop", center, vol, player)
+		if blizzardMult > 1 then
+			GoalsService.Record(player, { BlizzardSnow = vol })
+		end
+	end
+	return vol
+end
+
 local function useTool(player)
 	local s = state[player]
 	local data = DataService.Get(player)
@@ -287,34 +478,7 @@ local function useTool(player)
 	local blizzardMult = SnowService.IsBlizzard() and Config.Blizzard.ValueMult or 1
 
 	if cfg.Kind == "Scoop" then
-		local cap = capacityOf(player)
-		local room = cap - s.load
-		if room <= 0.01 then
-			if now - s.lastFullNotice > 3 then
-				s.lastFullNotice = now
-				notify(player, "Рюкзак полный. Неси снег снеговику или в контейнер", "warn", "backpack")
-			end
-			return
-		end
-		local center = origin + look * cfg.Reach
-		local zone = SnowService.ZoneAt(center, cfg.Radius) or SnowService.ZoneAt(origin)
-		if not zone then
-			return
-		end
-		if not zoneUnlocked(player, zone) then
-			notify(player, "Участок закрыт. Открыть можно у ворот", "warn", "lock")
-			return
-		end
-		local vol = SnowService.Scoop(zone, center, cfg.Radius, cfg.Amount, room, player)
-		if vol > 0 then
-			s.load = s.load + vol
-			s.loadValue = s.loadValue + vol * zone.cfg.SnowValue * blizzardMult
-			refreshLoad(player)
-			Remotes.Fx:FireAllClients("scoop", center, vol, player)
-			if blizzardMult > 1 then
-				GoalsService.Record(player, { BlizzardSnow = vol })
-			end
-		end
+		scoopAt(player, s, cfg, origin, look, blizzardMult, now)
 	elseif cfg.Kind == "Blow" then
 		local zone = SnowService.ZoneAt(origin + look * (cfg.Reach / 2), cfg.Radius) or SnowService.ZoneAt(origin)
 		if not zone then
@@ -358,6 +522,73 @@ local function useTool(player)
 end
 
 ---------------------------------------------------------------------------
+-- Техника сама собирает снег перед отвалом и сама сдаёт его у точек сдачи
+---------------------------------------------------------------------------
+local AUTO_SELL_RADIUS = 16
+
+local function nearestSellPoint(pos)
+	local best, bestD = nil, AUTO_SELL_RADIUS
+	for _, p in ipairs(CollectionService:GetTagged("SellPoint")) do
+		if p:IsA("BasePart") and p:IsDescendantOf(workspace) then
+			local d = (Vector3.new(p.Position.X, pos.Y, p.Position.Z) - pos).Magnitude
+				- math.max(p.Size.X, p.Size.Z) / 2
+			if d < bestD then
+				best, bestD = p, d
+			end
+		end
+	end
+	return best
+end
+
+function ToolService.PlowStep(player, now)
+	local s = state[player]
+	local data = DataService.Get(player)
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not s or not data or not hrp or not hum or hum.Health <= 0 then
+		return 0
+	end
+	local tool, cfg = heldTool(player)
+	if not tool or not cfg or cfg.Kind ~= "Plow" or not data.Tools[cfg.Id] then
+		return 0
+	end
+	if now - (s.lastPlow or 0) < cfg.Cooldown then
+		return 0
+	end
+	s.lastPlow = now
+	if s.load > 0.05 then
+		local point = nearestSellPoint(hrp.Position)
+		if point then
+			ToolService.Sell(player, point)
+			return 0
+		end
+	end
+	local look = hrp.CFrame.LookVector
+	look = Vector3.new(look.X, 0, look.Z)
+	if look.Magnitude < 0.01 then
+		return 0
+	end
+	look = look.Unit
+	local origin = Vector3.new(hrp.Position.X, 0, hrp.Position.Z)
+	local blizzardMult = SnowService.IsBlizzard() and Config.Blizzard.ValueMult or 1
+	return scoopAt(player, s, cfg, origin, look, blizzardMult, now)
+end
+
+local function plowLoop()
+	while true do
+		task.wait(0.05)
+		local now = os.clock()
+		for player in pairs(state) do
+			local ok, err = pcall(ToolService.PlowStep, player, now)
+			if not ok then
+				warn("[ToolService] техника:", err)
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------------
 -- Скорость ходьбы в сугробах
 ---------------------------------------------------------------------------
 local function speedLoop()
@@ -375,6 +606,11 @@ local function speedLoop()
 				local slow = Config.SnowSlowdown * math.clamp(depth / Config.MaxDepth, 0, 1)
 					* math.max(0, 1 - Config.BootsSlowdownCut * boots)
 				local speed = base * (1 - slow)
+				local _, held = heldTool(player)
+				if held and held.Kind == "Plow" then
+					-- технике сугробы не мешают
+					speed = held.Speed + Config.WalkSpeedPerBoots * boots
+				end
 				if math.abs(hum.WalkSpeed - speed) > 0.25 then
 					hum.WalkSpeed = speed
 				end
@@ -437,6 +673,7 @@ function ToolService.Init(deps)
 	CollectionService:GetInstanceAddedSignal("SellPoint"):Connect(hookSellPoint)
 
 	task.spawn(speedLoop)
+	task.spawn(plowLoop)
 end
 
 function ToolService.AddPlayer(player)
@@ -452,6 +689,14 @@ function ToolService.AddPlayer(player)
 		refreshLoad(player)
 		char.ChildAdded:Connect(function(c)
 			if c:IsA("Tool") then
+				refreshLoad(player)
+			end
+		end)
+		char.ChildRemoved:Connect(function(c)
+			if c:IsA("Tool") then
+				if c:GetAttribute("Kind") == "Plow" then
+					ToolService.UnmountVehicle(char)
+				end
 				refreshLoad(player)
 			end
 		end)
@@ -490,6 +735,11 @@ end
 
 function ToolService.RemovePlayer(player)
 	state[player] = nil
+end
+
+-- Для тестов: состояние игрока (ведро и т.д.) без настоящего Player
+function ToolService._SetState(player, s)
+	state[player] = s
 end
 
 return ToolService

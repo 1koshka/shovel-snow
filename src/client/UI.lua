@@ -529,6 +529,60 @@ end
 
 -- Монеты вылетают из точки на экране (или из середины) и летят в счётчик.
 -- Пока летят, число в счётчике ждёт и начинает набегать с первой долетевшей.
+-- Поездка на автобусе: экран темнеет, название места, снова светлеет
+function UI.Travel(placeName)
+	if not gui then
+		return
+	end
+	local veil = make("Frame", {
+		Name = "TravelVeil",
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = Color3.fromRGB(14, 18, 28),
+		BackgroundTransparency = 1,
+		ZIndex = 50,
+		Parent = gui,
+	})
+	local title = label({
+		Text = placeName,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.46),
+		Size = UDim2.new(0.8, 0, 0, 56),
+		TextColor3 = Color3.fromRGB(240, 244, 252),
+		TextSize = 44,
+		Font = Style.FONT,
+		TextTransparency = 1,
+		ZIndex = 51,
+		Parent = veil,
+	}, {})
+	local sub = label({
+		Text = "Автобус приехал",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.46, 44),
+		Size = UDim2.new(0.8, 0, 0, 28),
+		TextColor3 = Color3.fromRGB(170, 184, 206),
+		TextSize = 22,
+		Font = Style.FONT,
+		TextTransparency = 1,
+		ZIndex = 51,
+		Parent = veil,
+	}, {})
+	local inInfo = TweenInfo.new(0.4, Enum.EasingStyle.Quad)
+	TweenService:Create(veil, inInfo, { BackgroundTransparency = 0 }):Play()
+	TweenService:Create(title, inInfo, { TextTransparency = 0 }):Play()
+	TweenService:Create(sub, inInfo, { TextTransparency = 0 }):Play()
+	task.delay(1.3, function()
+		local outInfo = TweenInfo.new(0.7, Enum.EasingStyle.Quad)
+		TweenService:Create(veil, outInfo, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(title, outInfo, { TextTransparency = 1 }):Play()
+		TweenService:Create(sub, outInfo, { TextTransparency = 1 }):Play()
+		task.delay(0.75, function()
+			veil:Destroy()
+		end)
+	end)
+	return veil
+end
+
 function UI.FlyCoins(from, amount)
 	if not gui or not coinIcon then
 		return
@@ -908,7 +962,8 @@ function UI.RefreshShop()
 	else
 		for i, z in ipairs(Config.Zones) do
 			local owned = state.Zones[z.Id]
-			local desc = (z.SnowValue > 1 and string.format("Снег дороже в %s раза. ", tostring(z.SnowValue)) or "")
+			local desc = (z.Region == "Mountain" and "В горном посёлке, туда ходит автобус. " or "")
+				.. (z.SnowValue > 1 and string.format("Снег дороже в %s раза. ", tostring(z.SnowValue)) or "")
 				.. string.format("Бонус за уборку %s", formatNumber(z.Bonus))
 			card(i, z.Name, desc, owned and "Открыт" or price(z.Price), not owned and coins >= z.Price, function()
 				doAction("UnlockZone", z.Id)

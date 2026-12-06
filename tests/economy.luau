@@ -1,5 +1,5 @@
 -- Модель экономики: виртуальный игрок копит монеты, покупает инструменты,
--- улучшения и участки. Проверяет, что до последнего участка ≥ 3 часов игры,
+-- улучшения и участки. Проверяет, что до Аэропорта (участок для перерождения) ≥ 3 часов игры,
 -- и печатает таймлайн (в logs). Цифры берутся из настоящего Config.
 --
 -- Допущения (грубые, но одинаковые для всех версий баланса):
@@ -65,15 +65,15 @@ local function simulate(rebMult, verbose, startPets)
 	local function rateOn(z, tool)
 		local depth = z.stock / (z.n * z.cv)
 		local cs = z.cfg.CellSize
-		if tool.Kind == "Scoop" then
+		if tool.Kind == "Scoop" or tool.Kind == "Plow" then
 			local r = tool.Radius + cs / 2
 			local cells = math.pi * r * r / (cs * cs)
 			local rate = cells * math.min(tool.Amount, depth) * z.cv / tool.Cooldown
 			if rate <= 0 then
 				return 0
 			end
-			local cap = Config.Capacity(p.up.Capacity)
-			local speed = Config.BaseWalkSpeed + Config.WalkSpeedPerBoots * p.up.Boots
+			local cap = Config.Capacity(p.up.Capacity) * (tool.Hopper or 1)
+			local speed = (tool.Speed or Config.BaseWalkSpeed) + Config.WalkSpeedPerBoots * p.up.Boots
 			local trip = 2 * (z.cfg.Size.Y / 2 + 6) / speed + 1.5
 			return cap / (cap / rate + trip)
 		else
@@ -198,10 +198,10 @@ local function simulate(rebMult, verbose, startPets)
 		end
 		t += DT
 	end
-	return unlockedAt[Config.Zones[#Config.Zones].Id], everythingAt, p
+	return unlockedAt[Config.RebirthZone()], everythingAt, p
 end
 
-local last = Config.Zones[#Config.Zones]
+local last = Config.GetZone(Config.RebirthZone())
 local finalAt, everythingAt, p = simulate(1, true)
 log("Последний участок «%s»: %s", last.Name, finalAt and hms(finalAt) or "не открыт за 12 ч")
 log("Всё куплено: %s", everythingAt and hms(everythingAt) or "нет за 12 ч")

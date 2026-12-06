@@ -16,6 +16,8 @@ local TitleService = require(script.Parent.TitleService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local PetService = require(script.Parent.PetService)
 local TutorialService = require(script.Parent.TutorialService)
+local TravelService = require(script.Parent.TravelService)
+local QuestService = require(script.Parent.QuestService)
 local Analytics = require(script.Parent.Analytics)
 
 local Main = {}
@@ -39,7 +41,7 @@ function Main.Start()
 		r.Parent = remotesFolder
 		Remotes[name] = r
 	end
-	for _, name in ipairs({ "ShopAction", "GetState" }) do
+	for _, name in ipairs({ "ShopAction", "GetState", "Quest" }) do
 		local r = Instance.new("RemoteFunction")
 		r.Name = name
 		r.Parent = remotesFolder
@@ -60,6 +62,8 @@ function Main.Start()
 		GoalsService = GoalsService,
 		LeaderboardService = LeaderboardService,
 		PetService = PetService,
+		TravelService = TravelService,
+		QuestService = QuestService,
 		Remotes = Remotes,
 	}
 	GoalsService.Init(deps)
@@ -68,6 +72,8 @@ function Main.Start()
 	LeaderboardService.Init(deps)
 	ToolService.Init(deps)
 	ShopService.Init(deps)
+	TravelService.Init(deps)
+	QuestService.Init(deps)
 	DataService.Start()
 	SnowService.Start()
 
@@ -87,6 +93,8 @@ function Main.Start()
 			Settings = data.Settings,
 			Pets = data.Pets,
 			Tutorial = data.Tutorial,
+			Quests = data.Quests,
+			Visited = data.Visited,
 		}
 	end
 

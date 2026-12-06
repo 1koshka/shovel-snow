@@ -60,7 +60,7 @@ test("мир построен", function()
 	end
 	check("клетки снега", cells == expectedCells, cells .. " из " .. expectedCells)
 	check("точки сдачи (контейнеры + грузовик + снеговик)",
-		#CollectionService:GetTagged("SellPoint") == #Config.Zones + 2, #CollectionService:GetTagged("SellPoint"))
+		#CollectionService:GetTagged("SellPoint") == #Config.Zones + 3, #CollectionService:GetTagged("SellPoint"))
 	local snowman = workspace:FindFirstChild("SellSnowman", true)
 	check("снеговик-приёмщик стоит", snowman ~= nil and CollectionService:HasTag(snowman, "SnowmanSeller"))
 	if snowman then
@@ -180,8 +180,10 @@ end)
 test("инструменты", function()
 	for _, cfg in ipairs(Config.Tools) do
 		local tool = ToolService.MakeTool(cfg.Id)
-		check("модель " .. cfg.Id, tool and tool:IsA("Tool") and tool:FindFirstChild("Handle") ~= nil
-			and tool:GetAttribute("ToolId") == cfg.Id)
+		-- техника — без ручки (машина приваривается к персонажу)
+		local needHandle = cfg.Kind ~= "Plow"
+		check("модель " .. cfg.Id, tool and tool:IsA("Tool") and (tool:FindFirstChild("Handle") ~= nil) == needHandle
+			and tool.RequiresHandle == needHandle and tool:GetAttribute("ToolId") == cfg.Id)
 		if cfg.Kind == "Blow" then
 			check("сопло " .. cfg.Id, tool:FindFirstChild("Muzzle", true) ~= nil)
 		end

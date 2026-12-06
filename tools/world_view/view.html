@@ -90,7 +90,7 @@ for (const d of data.parts) {
 }
 // Рельеф: сетка высот
 if (data.terrain && data.terrain.h) {
-  const {step, half, oz, h} = data.terrain; const n = Math.round(half * 2 / step) + 1;
+  const {step, half, oz, h} = data.terrain; const ox = data.terrain.ox || 0; const n = Math.round(half * 2 / step) + 1;
   const geo = new THREE.PlaneGeometry(half * 2, half * 2, n - 1, n - 1); geo.rotateX(-Math.PI / 2);
   const pa = geo.attributes.position;
   for (let k = 0; k < pa.count; k++) {
@@ -99,7 +99,7 @@ if (data.terrain && data.terrain.h) {
   }
   geo.computeVertexNormals();
   const t = new THREE.Mesh(geo, material('eef3fc', 'Snow', 0)); t.receiveShadow = true;
-  t.position.set(0, 0, oz); scene.add(t);
+  t.position.set(ox, 0, oz); scene.add(t);
 }
 let camera;
 if (q.get('top')) {

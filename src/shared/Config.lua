@@ -29,8 +29,27 @@ Config.Blizzard = {
 }
 
 ---------------------------------------------------------------------------
+-- Места на карте. Между ними ходит автобус (остановки строит WorldBuilder).
+---------------------------------------------------------------------------
+Config.Regions = {
+	{ Id = "Town", Name = "Город", Center = Vector3.new(0, 0, 0) },
+	{ Id = "Mountain", Name = "Горный посёлок", Center = Vector3.new(2000, 0, 0) },
+}
+
+function Config.GetRegion(id)
+	for _, r in ipairs(Config.Regions) do
+		if r.Id == id then
+			return r
+		end
+	end
+	return nil
+end
+
+---------------------------------------------------------------------------
 -- Участки. Center.Y = высота земли. Size = ширина x длина в стадах.
--- Размер должен делиться на CellSize.
+-- Размер должен делиться на CellSize. Region — где участок (по умолчанию
+-- город), Front — сторона со входом ("+X", "-X", "+Z", "-Z"; по умолчанию
+-- та, что смотрит к центру места).
 ---------------------------------------------------------------------------
 Config.Zones = {
 	{
@@ -143,6 +162,50 @@ Config.Zones = {
 		Snowfall = 0.003,
 		Bonus = 150000,
 	},
+	-- Горный посёлок: туда ходит автобус. Перерождение по-прежнему
+	-- открывает Аэропорт, а эти участки — для тех, кто хочет дальше.
+	{
+		Id = "Lake",
+		Name = "Каток на озере",
+		Price = 12000000,
+		Center = Vector3.new(1905, 0, -40),
+		Size = Vector2.new(96, 72),
+		CellSize = 6,
+		Ground = "Ice",
+		SnowValue = 34,
+		Snowfall = 0.003,
+		Bonus = 250000,
+		Region = "Mountain",
+		Front = "+X",
+	},
+	{
+		Id = "SkiBase",
+		Name = "Лыжная база",
+		Price = 30000000,
+		Center = Vector3.new(2095, 0, -40),
+		Size = Vector2.new(96, 72),
+		CellSize = 6,
+		Ground = "Wood",
+		SnowValue = 46,
+		Snowfall = 0.003,
+		Bonus = 400000,
+		Region = "Mountain",
+		Front = "-X",
+	},
+	{
+		Id = "LiftStation",
+		Name = "Нижняя станция подъёмника",
+		Price = 75000000,
+		Center = Vector3.new(2000, 0, 95),
+		Size = Vector2.new(132, 72),
+		CellSize = 6,
+		Ground = "Concrete",
+		SnowValue = 62,
+		Snowfall = 0.003,
+		Bonus = 700000,
+		Region = "Mountain",
+		Front = "-Z",
+	},
 }
 
 ---------------------------------------------------------------------------
@@ -150,6 +213,9 @@ Config.Zones = {
 --   Kind = "Scoop": набирает снег в ведро, потом его нужно сдать в грузовик.
 --   Kind = "Blow":  выдувает снег вперёд на Throw стадов. Если снег улетел
 --                   за пределы участков — сразу платят монеты.
+--   Kind = "Plow":  техника. Игрок садится за руль, едет со скоростью Speed,
+--                   машина сама собирает снег перед отвалом в бункер
+--                   (рюкзак × Hopper) и сама сдаёт его у грузовика/контейнера.
 ---------------------------------------------------------------------------
 Config.Tools = {
 	{
@@ -211,6 +277,20 @@ Config.Tools = {
 		Throw = 60,
 	},
 	{
+		Id = "Tractor",
+		Name = "Мини-трактор",
+		Desc = "Садишься и едешь. Отвал сам собирает снег, сдаёт тоже сам",
+		Price = 250000,
+		Kind = "Plow",
+		Model = "Tractor",
+		Reach = 5.6,
+		Radius = 4,
+		Amount = 1,
+		Cooldown = 0.15,
+		Hopper = 8,
+		Speed = 28,
+	},
+	{
 		Id = "Rotor",
 		Name = "Роторный снегомёт",
 		Desc = "Как на настоящих снегоуборочных машинах",
@@ -221,6 +301,20 @@ Config.Tools = {
 		Amount = 0.6,
 		Cooldown = 0.08,
 		Throw = 80,
+	},
+	{
+		Id = "Snowplow",
+		Name = "Снегоуборочная машина",
+		Desc = "Огромный отвал и кузов на тонну снега",
+		Price = 3000000,
+		Kind = "Plow",
+		Model = "Snowplow",
+		Reach = 9.6,
+		Radius = 6.5,
+		Amount = 1.2,
+		Cooldown = 0.12,
+		Hopper = 16,
+		Speed = 34,
 	},
 }
 
@@ -319,7 +413,7 @@ Config.Achievements = {
 Config.RebirthBonus = 0.5
 
 function Config.RebirthZone()
-	return Config.Zones[#Config.Zones].Id
+	return "Airport"
 end
 
 function Config.RebirthMult(rebirths)
@@ -442,6 +536,170 @@ Config.Tutorial = {
 			return d.Tools.Blower == true
 		end },
 }
+
+---------------------------------------------------------------------------
+-- Жители с заданиями. Подходишь, жмёшь «Поговорить», берёшь задание,
+-- выполняешь, возвращаешься за наградой. Задания идут по порядку.
+--   Stat + Goal — набрать столько (считается с момента, когда взял):
+--     Snow, Sold, Blown, Cleared, Earned, BlizzardSnow, Hatched, Trips
+--   Tool — купить инструмент; Zone — открыть участок.
+--   Reward умножается на RewardScale (как у заданий дня), ScaleGoal — и цель.
+-- Look — цвета тела (кожа, куртка, штаны) и что надето (Hat).
+---------------------------------------------------------------------------
+Config.QuestNpcs = {
+	{
+		Id = "Grandma",
+		Name = "Баба Нина",
+		Role = "Соседка",
+		Pos = Vector3.new(17, 0, -67),
+		Yaw = math.pi,
+		Look = { Skin = { 236, 196, 168 }, Coat = { 142, 56, 70 }, Pants = { 70, 62, 66 }, Hat = "Scarf" },
+		Hello = "Ой, выручай! Снегу намело по колено",
+		Bye = "Заходи ещё, пирожков напеку",
+		AllDone = "Всё у меня чисто, спасибо тебе! Ты лучший помощник во дворе",
+		Steps = {
+			{ Text = "Убери %s снега", Stat = "Snow", Goal = 100, Reward = 200,
+				Say = "Расчисти дорожку, а то я до магазина не дойду" },
+			{ Text = "Сдай %s снега", Stat = "Sold", Goal = 300, Reward = 400,
+				Say = "Снег надо куда-то девать. Неси его снеговику у грузовика" },
+			{ Text = "Дочисть участок до конца %s раза", Stat = "Cleared", Goal = 3, Reward = 800,
+				Say = "Мой дед всегда дочищал всё до последней снежинки. И ты так сможешь" },
+			{ Text = "Убери %s снега", Stat = "Snow", Goal = 5000, Reward = 3000,
+				Say = "Весь город на тебя смотрит. Покажи, на что способен" },
+		},
+	},
+	{
+		Id = "Mechanic",
+		Name = "Петрович",
+		Role = "Механик",
+		Pos = Vector3.new(-27, 0, 18),
+		Yaw = -math.pi / 2,
+		Look = { Skin = { 226, 176, 140 }, Coat = { 236, 126, 40 }, Pants = { 46, 66, 108 }, Hat = "Cap" },
+		Hello = "Здорово! Техника любит заботу, а снег любит технику",
+		Bye = "Если что сломается, я тут",
+		AllDone = "Лучшего водителя снегоуборки я не видел. Уважаю",
+		Steps = {
+			{ Text = "Купи снегоуборщик", Tool = "Blower", Reward = 500,
+				Say = "Лопатой много не накопаешь. Возьми в лавке снегоуборщик" },
+			{ Text = "Выдуй %s снега за забор", Stat = "Blown", Goal = 2000, Reward = 2500,
+				Say = "Целься за ограду, тогда снег сразу превращается в монеты" },
+			{ Text = "Открой Стадион", Zone = "Stadium", Reward = 6000,
+				Say = "На стадионе снега тьма. Там развернёшься" },
+			{ Text = "Купи мини-трактор", Tool = "Tractor", Reward = 30000,
+				Say = "Пора на колёса. Мини-трактор сам гребёт и сам сдаёт снег" },
+			{ Text = "Сдай %s снега", Stat = "Sold", Goal = 60000, Reward = 50000,
+				Say = "Обкатай технику как следует" },
+		},
+	},
+	{
+		Id = "Driver",
+		Name = "Саша",
+		Role = "Водитель автобуса",
+		Pos = Vector3.new(29, 0, 1),
+		Yaw = math.pi,
+		Look = { Skin = { 214, 164, 128 }, Coat = { 52, 84, 148 }, Pants = { 40, 42, 50 }, Hat = "DriverCap" },
+		Hello = "Привет! Автобус ходит в горный посёлок. Садись в любое время",
+		Bye = "Двери закрываются, следующая остановка горы",
+		AllDone = "Ты теперь и в горах свой. Удачи на склонах!",
+		Steps = {
+			{ Text = "Съезди в горный посёлок", Stat = "Trips", Goal = 1, Reward = 600,
+				Say = "Там озеро, лыжная база и подъёмник. Просто посмотри" },
+			{ Text = "Заработай %s монет", Stat = "Earned", Goal = 20000, Reward = 4000, ScaleGoal = true,
+				Say = "Участки в горах дорогие. Копи монеты" },
+			{ Text = "Открой каток на озере", Zone = "Lake", Reward = 40000,
+				Say = "Каток на озере ждёт. Там снег дороже, чем в городе" },
+		},
+	},
+	{
+		Id = "Instructor",
+		Name = "Лена",
+		Role = "Инструктор",
+		Pos = Vector3.new(2072, 0, 12),
+		Yaw = math.pi / 2,
+		Look = { Skin = { 240, 200, 170 }, Coat = { 222, 52, 62 }, Pants = { 36, 40, 60 }, Hat = "Beanie" },
+		Hello = "Привет! Склон закрыт, пока не расчистим базу",
+		Bye = "Увидимся на склоне",
+		AllDone = "Подъёмник работает, лыжники счастливы. Спасибо!",
+		Steps = {
+			{ Text = "Убери %s снега в метель", Stat = "BlizzardSnow", Goal = 3000, Reward = 20000,
+				Say = "В метель снег дороже. Настоящие горцы её не боятся" },
+			{ Text = "Открой лыжную базу", Zone = "SkiBase", Reward = 30000,
+				Say = "На базе лыжи под снегом. Откопай нас" },
+			{ Text = "Убери %s снега", Stat = "Snow", Goal = 100000, Reward = 40000,
+				Say = "Склон большой, работы много" },
+			{ Text = "Открой нижнюю станцию подъёмника", Zone = "LiftStation", Reward = 60000,
+				Say = "Последний рывок. Расчисти станцию, и подъёмник поедет" },
+		},
+	},
+}
+
+function Config.GetQuestNpc(id)
+	for _, n in ipairs(Config.QuestNpcs) do
+		if n.Id == id then
+			return n
+		end
+	end
+	return nil
+end
+
+function Config.QuestStatValue(data, stat)
+	if stat == "Snow" then
+		return data.TotalSnow or 0
+	end
+	return data.Stats and data.Stats[stat] or 0
+end
+
+-- Состояние задания у жителя для игрока:
+--   status: "offer" (можно взять), "active", "ready" (за наградой), "done" (всё)
+--   step, progress, goal
+function Config.QuestStatus(data, npcId)
+	local npc = Config.GetQuestNpc(npcId)
+	if not npc or not data then
+		return "done"
+	end
+	local q = data.Quests and data.Quests[npcId] or {}
+	local step = npc.Steps[q.Step or 1]
+	if not step then
+		return "done"
+	end
+	local goal = q.Goal or step.Goal or 1
+	if not q.Active then
+		if step.Stat and step.ScaleGoal then
+			goal = math.floor(step.Goal * Config.RewardScale(data.Zones))
+		end
+		return "offer", step, 0, goal
+	end
+	local progress
+	if step.Tool then
+		progress, goal = (data.Tools and data.Tools[step.Tool]) and 1 or 0, 1
+	elseif step.Zone then
+		progress, goal = (data.Zones and data.Zones[step.Zone]) and 1 or 0, 1
+	else
+		progress = Config.QuestStatValue(data, step.Stat) - (q.Base or 0)
+	end
+	progress = math.clamp(progress, 0, goal)
+	if progress >= goal - 1e-6 then
+		return "ready", step, goal, goal
+	end
+	return "active", step, progress, goal
+end
+
+function Config.QuestReward(data, step)
+	return math.floor(step.Reward * Config.RewardScale(data.Zones))
+end
+
+-- 1234567 → «1 234 567»
+function Config.FormatNumber(n)
+	local s = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
+	return (s:gsub("^ ", ""))
+end
+
+function Config.QuestText(step, goal)
+	if step.Text:find("%%s") then
+		return string.format(step.Text, Config.FormatNumber(goal))
+	end
+	return step.Text
+end
 
 ---------------------------------------------------------------------------
 -- Питомцы. Яйца покупаются за монеты. Питомцы не теряются при
@@ -665,6 +923,7 @@ Config.Sounds = {
 	Scoop = { Ids = { 9119317907, 9119318062 }, Volume = 0.45, Gap = 0.12, Range = 70 }, -- лопата в снегу
 	Land = { Ids = { 9119310905, 9119310356 }, Volume = 0.3, Gap = 0.3, Range = 90 }, -- снег падает
 	Blower = { Ids = { 9116247699 }, Volume = 0.3, Looped = true }, -- мотор снегоуборщика
+	Engine = { Ids = { 9116247699 }, Volume = 0.22, Range = 90 }, -- мотор техники (тот же мотор, ниже тоном)
 	Coins = { Ids = { 9113849492 }, Volume = 0.4, Gap = 0.9 },
 	Sell = { Ids = { 9113728625 }, Volume = 0.5, Gap = 0.3 }, -- касса при сдаче снега
 	Full = { Ids = { 12221990 }, Volume = 0.5, Gap = 1 }, -- ведро полное

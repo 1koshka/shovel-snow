@@ -8,3 +8,4 @@ __pycache__/
 tools/world_view/node_modules
 tools/world_view/world.json
 tools/meshes/node_modules
+tools/world_view/.export_tmp.luau

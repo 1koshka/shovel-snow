@@ -481,6 +481,84 @@ end
 
 ---------------------------------------------------------------------------
 local started = false
+---------------------------------------------------------------------------
+-- Подъёмник в горном посёлке: кресла едут по канату вверх и обратно
+---------------------------------------------------------------------------
+local lift = nil -- { loop = { точки }, cum = { длины }, total, chairs = { {model, s} } }
+local LIFT_SPEED = 2.4
+
+local function setupLift()
+	local map = workspace:FindFirstChild("Map")
+	local m = map and map:FindFirstChild("Mountain")
+	local f = m and m:FindFirstChild("SkiLift")
+	if not f then
+		return
+	end
+	local n = f:GetAttribute("Count") or 0
+	local off = f:GetAttribute("Offset") or 2.4
+	local pts = {}
+	for i = 1, n do
+		table.insert(pts, f:GetAttribute("P" .. i))
+	end
+	if #pts < 2 then
+		return
+	end
+	local d = pts[#pts] - pts[1]
+	local dir = V(d.X, 0, d.Z).Unit
+	local right = V(-dir.Z, 0, dir.X)
+	local loop = {}
+	for _, p in ipairs(pts) do
+		table.insert(loop, p + right * off)
+	end
+	for i = #pts, 1, -1 do
+		table.insert(loop, pts[i] - right * off)
+	end
+	table.insert(loop, loop[1])
+	local cum, total = { 0 }, 0
+	for i = 2, #loop do
+		total += (loop[i] - loop[i - 1]).Magnitude
+		cum[i] = total
+	end
+	local chairs = {}
+	local folder = f:FindFirstChild("Chairs")
+	for _, c in ipairs(folder and folder:GetChildren() or {}) do
+		if c:IsA("Model") and c.PrimaryPart then
+			table.insert(chairs, { model = c, s = c:GetAttribute("S") or 0 })
+		end
+	end
+	lift = { loop = loop, cum = cum, total = total, chairs = chairs, dir = dir, center = (pts[1] + pts[#pts]) / 2 }
+end
+
+local function liftPoint(dist)
+	local loop, cum = lift.loop, lift.cum
+	for i = 2, #loop do
+		if dist <= cum[i] then
+			local seg = cum[i] - cum[i - 1]
+			local t = seg > 0 and (dist - cum[i - 1]) / seg or 0
+			return loop[i - 1]:Lerp(loop[i], t), i <= #loop / 2 + 0.5
+		end
+	end
+	return loop[#loop], false
+end
+
+local function stepLift(now)
+	if not lift then
+		return
+	end
+	local cam = workspace.CurrentCamera
+	if cam and (cam.CFrame.Position - lift.center).Magnitude > 700 then
+		return
+	end
+	for _, c in ipairs(lift.chairs) do
+		if c.model.Parent then
+			local dist = ((c.s * lift.total) + now * LIFT_SPEED) % lift.total
+			local p, up = liftPoint(dist)
+			local face = up and lift.dir or -lift.dir
+			c.model:PivotTo(CFrame.lookAt(p, p + face))
+		end
+	end
+end
+
 function Ambient.Start()
 	if started then
 		return
@@ -510,6 +588,11 @@ function Ambient.Start()
 		table.insert(birds, b)
 	end
 	setupSnowman()
+	setupLift()
+	-- пингвины у катка в горном посёлке
+	local rink = { center = V(1972, 0, 22), half = V(3, 0, 5) }
+	addPenguin(rink, 1.1)
+	addPenguin(rink, 0.8)
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		for _, pg in ipairs(penguins) do
@@ -519,6 +602,7 @@ function Ambient.Start()
 			stepBird(b, dt, now)
 		end
 		stepSnowman(dt, now)
+		stepLift(now)
 	end)
 end
 
@@ -535,6 +619,11 @@ Ambient._step = function(dt, now)
 	end
 	stepSnowman(dt, now)
 end
+Ambient._lift = function()
+	return lift
+end
+Ambient._stepLift = stepLift
+
 Ambient._snowman = function()
 	return snowman
 end

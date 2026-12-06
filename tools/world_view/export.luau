@@ -43,7 +43,8 @@ for _, d in ipairs(workspace:GetDescendants()) do
 			shape = SHAPES[d.Shape.Name] or 0
 		end
 		local meshName = d:IsA("MeshPart") and d:GetAttribute("Mesh") or nil
-		if d:IsA("MeshPart") and not meshName then
+		local body = d:IsA("MeshPart") and not meshName and d.Parent and d.Parent:FindFirstChildOfClass("Humanoid")
+		if d:IsA("MeshPart") and not meshName and not body then
 			continue
 		end
 		if meshName then
@@ -55,7 +56,7 @@ for _, d in ipairs(workspace:GetDescendants()) do
 		end
 		local cf = d.CFrame
 		local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
-		local s = d.Size
+		local s = body and d.Size * 0.9 or d.Size
 		local light = 0
 		if d.Material == Enum.Material.Neon then
 			light = 1
@@ -70,17 +71,18 @@ end
 
 -- Рельеф: высота земли по сетке (лучами только по Terrain)
 local STEP, HALF = 6, 600
+local OX, OZ = 0, 60 -- @center (export.py --center x,z)
 local heights = {}
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
 params.FilterDescendantsInstances = { workspace.Terrain }
 for gz = -HALF, HALF, STEP do
 	for gx = -HALF, HALF, STEP do
-		local hit = workspace:Raycast(Vector3.new(gx, 300, gz + 60), Vector3.new(0, -400, 0), params)
+		local hit = workspace:Raycast(Vector3.new(gx + OX, 400, gz + OZ), Vector3.new(0, -500, 0), params)
 		table.insert(heights, hit and r(hit.Position.Y) or -20)
 	end
 end
-local terrain = { step = STEP, half = HALF, oz = 60, h = heights }
+local terrain = { step = STEP, half = HALF, ox = OX, oz = OZ, h = heights }
 local okT = true
 
 local L = game:GetService("Lighting")
