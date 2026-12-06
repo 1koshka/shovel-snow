@@ -147,6 +147,11 @@ test("цепочка заданий", function()
 	d.Quests.Instructor = { Step = #Config.GetQuestNpc("Instructor").Steps + 1 }
 	check("после последнего — всё", Config.QuestStatus(d, "Instructor") == "done")
 	check("неизвестный житель", QuestService.Handle(fake, "Accept", "Nobody").ok == false)
+	-- инструмент из задания уже куплен: сразу награда, брать задание не нужно
+	local d2 = DataService._DefaultData()
+	d2.Tools.Blower = true
+	check("купленный снегоуборщик сразу засчитан", Config.QuestStatus(d2, "Mechanic") == "ready",
+		Config.QuestStatus(d2, "Mechanic"))
 	DataService._SetProfile(fake, nil)
 	local old = DataService._Reconcile({ Coins = 1, Stats = { Sold = 3 } })
 	check("старые сохранения получают Quests", type(old.Quests) == "table" and type(old.Visited) == "table")
@@ -299,6 +304,13 @@ test("окно разговора на телефоне", function()
 		Dialog.Open("Driver")
 		check(sc[1] .. ": открытие разговора закрывает магазин", closedByShop)
 		Dialog.OnOpen(nil)
+		-- своё нажатие: точка в середине «Пока» попадает в неё, «Пока» закрывает окно
+		local bye = root:FindFirstChild("Dialog"):FindFirstChild("Bye")
+		check(sc[1] .. ": точка в «Пока» распознаётся", Dialog._inside(bye, bye.AbsolutePosition + bye.AbsoluteSize / 2)
+			and not Dialog._inside(bye, bye.AbsolutePosition - Vector2.new(5, 5)))
+		task.wait(0.4)
+		Dialog._press("bye", "тест")
+		check(sc[1] .. ": «Пока» закрывает окно", Dialog.IsOpen() == nil)
 		Dialog.Close()
 		root:Destroy()
 	end

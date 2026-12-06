@@ -666,6 +666,10 @@ function Config.QuestStatus(data, npcId)
 	end
 	local goal = q.Goal or step.Goal or 1
 	if not q.Active then
+		-- купить то, что уже куплено (открыть открытое) не нужно: сразу награда
+		if (step.Tool and data.Tools and data.Tools[step.Tool]) or (step.Zone and data.Zones and data.Zones[step.Zone]) then
+			return "ready", step, 1, 1
+		end
 		if step.Stat and step.ScaleGoal then
 			goal = math.floor(step.Goal * Config.RewardScale(data.Zones))
 		end

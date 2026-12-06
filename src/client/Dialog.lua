@@ -12,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -136,14 +138,20 @@ function Dialog.Build(root)
 	secondary.Modal = true
 	primary.Modal = true
 	secondary.Activated:Connect(function()
-		print("[Разговор] нажата «Пока»")
-		Sounds.Play("Click")
-		Dialog.Close()
+		Dialog._press("bye", "кнопка")
 	end)
 	primary.Activated:Connect(function()
-		Dialog._primary()
+		Dialog._press("primary", "кнопка")
 	end)
 	return frame
+end
+
+-- На компьютере подсказываем клавиши: Q — «Пока», F — главная кнопка
+local function keyHint(k)
+	if UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled then
+		return " [" .. k .. "]"
+	end
+	return ""
 end
 
 local function render()
@@ -168,29 +176,72 @@ local function render()
 		taskL.Text = Config.QuestText(step, goal)
 		progL.Text = ""
 		barFill.Size = UDim2.fromScale(0, 1)
-		primary.Text = "Взять задание"
+		primary.Text = "Взять задание" .. keyHint("F")
 		Style.recolor(primary, C.green)
 	elseif status == "active" then
 		speechL.Text = step.Say
 		taskL.Text = Config.QuestText(step, goal)
 		progL.Text = (step.Tool or step.Zone) and "ещё нет" or (fmt(progress) .. " / " .. fmt(goal))
 		barFill.Size = UDim2.fromScale(math.clamp(progress / math.max(goal, 1), 0, 1), 1)
-		primary.Text = "Хорошо"
+		primary.Text = "Хорошо" .. keyHint("F")
 		Style.recolor(primary, C.blue)
 	elseif status == "ready" then
 		speechL.Text = "Вот это да! Держи награду, честно заработано"
 		taskL.Text = Config.QuestText(step, goal)
 		progL.Text = "готово"
 		barFill.Size = UDim2.fromScale(1, 1)
-		primary.Text = "Забрать " .. fmt(reward)
+		primary.Text = "Забрать " .. fmt(reward) .. keyHint("F")
 		Style.recolor(primary, C.orange)
 	else
 		speechL.Text = npc.AllDone
-		primary.Text = "Пока"
+		primary.Text = "Пока" .. keyHint("F")
 		Style.recolor(primary, C.blue)
 	end
 	secondary.Visible = status ~= "done"
+	secondary.Text = "Пока" .. keyHint("Q")
 	primary:SetAttribute("Status", status)
+end
+
+-- Нажатие «Пока» / главной кнопки. Приходит и от кнопки, и от своего
+-- разбора нажатий мыши (см. Start), и с клавиатуры: повтор в пределах
+-- 0,35 с — то же нажатие.
+local lastPress = 0
+function Dialog._press(which, how)
+	if not openId or os.clock() - lastPress < 0.35 then
+		return
+	end
+	lastPress = os.clock()
+	print(string.format("[Разговор] нажата «%s» (%s)", which == "bye" and "Пока" or primary.Text, how or "?"))
+	if which == "bye" then
+		Sounds.Play("Click")
+		Dialog.Close()
+	else
+		Dialog._primary()
+	end
+end
+
+local function inside(btn, p)
+	if not btn.Visible then
+		return false
+	end
+	local a, b = btn.AbsolutePosition, btn.AbsolutePosition + btn.AbsoluteSize
+	return p.X >= a.X and p.X <= b.X and p.Y >= a.Y and p.Y <= b.Y
+end
+Dialog._inside = inside
+
+-- что лежит под точкой (для консоли F9)
+local function describeAt(p)
+	local names = {}
+	local pg = player and player:FindFirstChildOfClass("PlayerGui")
+	if pg then
+		for i, o in ipairs(pg:GetGuiObjectsAtPosition(p.X, p.Y)) do
+			if i > 4 then
+				break
+			end
+			table.insert(names, o.Name .. (o:IsA("GuiButton") and "[кн]" or "") .. (o.Active and "[A]" or ""))
+		end
+	end
+	return table.concat(names, " > ")
 end
 
 function Dialog._primary()
@@ -271,6 +322,17 @@ function Dialog.Open(npcId)
 	openId = npcId
 	render()
 	if not wasOpen then
+		-- для поиска причины «кнопки не нажимаются»: какие экраны сейчас есть
+		local pg = player and player:FindFirstChildOfClass("PlayerGui")
+		if pg then
+			local guis = {}
+			for _, g in ipairs(pg:GetChildren()) do
+				if g:IsA("ScreenGui") and g.Enabled then
+					table.insert(guis, g.Name .. "(" .. g.DisplayOrder .. ")")
+				end
+			end
+			print("[Разговор] открыт; мышь=" .. UserInputService.MouseBehavior.Name .. "; экраны: " .. table.concat(guis, ", "))
+		end
 		hidePrompts()
 		if onOpenFn then
 			onOpenFn()
@@ -413,6 +475,43 @@ Dialog._step = step
 
 -- onReward(amount, screenPos) — монеты летят в счётчик от кнопки «Забрать»
 function Dialog.Start(questRemote, notify, onReward)
+	-- Свой разбор нажатий: в игре нажатия по кнопкам окна иногда не доходили
+	-- до самих кнопок. Ловим нажатие мыши/пальца сами и смотрим, куда попало.
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not openId or not frame or not frame.Visible then
+			return
+		end
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			local p = Vector2.new(input.Position.X, input.Position.Y)
+			print(string.format("[Разговор] нажатие %d,%d (мышь %s) занято=%s мышь=%s выбрано=%s; под ним: %s",
+				p.X, p.Y, tostring(UserInputService:GetMouseLocation()), tostring(processed),
+				UserInputService.MouseBehavior.Name, tostring(GuiService.SelectedObject), describeAt(p)))
+		elseif t == Enum.UserInputType.Keyboard and not processed then
+			if input.KeyCode == Enum.KeyCode.Q then
+				Dialog._press("bye", "клавиша Q")
+			elseif input.KeyCode == Enum.KeyCode.F then
+				Dialog._press("primary", "клавиша F")
+			end
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if not openId or not frame or not frame.Visible then
+			return
+		end
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			local p = Vector2.new(input.Position.X, input.Position.Y)
+			-- кнопка сама сработает в этом же кадре; если нет — срабатываем мы
+			task.defer(function()
+				if inside(secondary, p) then
+					Dialog._press("bye", "своё нажатие")
+				elseif inside(primary, p) then
+					Dialog._press("primary", "своё нажатие")
+				end
+			end)
+		end
+	end)
 	remote = questRemote
 	notifyFn = notify
 	rewardFn = onReward
