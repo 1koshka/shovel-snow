@@ -3,7 +3,7 @@
 -- поворачивается к игроку и машет рукой.
 --
 --   Dialog.Build(root?)          — окно (root — рамка для облачного теста)
---   Dialog.Start(questRemote, notify) — подсказки, повороты, кнопка «Поговорить»
+--   Dialog.Start(questRemote, notify, onReward) — подсказки, повороты, «Поговорить»
 --   Dialog.SetState(state)       — новые данные игрока
 --   Dialog.Open(npcId) / Dialog.Close()
 
@@ -27,6 +27,7 @@ local C = Style.C
 local state = nil
 local remote = nil
 local notifyFn = nil
+local rewardFn = nil
 local frame, nameL, roleL, speechL, taskBox, taskL, progL, barFill, rewardL, primary, secondary
 local openId = nil
 local lastStatus = {} -- [npcId] = status (для «вернись за наградой»)
@@ -35,6 +36,7 @@ local busy = false
 local WAVE_ANIM = "rbxassetid://507770239"
 local FACE_DIST = 14
 local CLOSE_DIST = 18
+Dialog.HOTBAR_GAP = 78
 
 local function fmt(n)
 	return Config.FormatNumber(n)
@@ -57,7 +59,8 @@ function Dialog.Build(root)
 	frame = make("Frame", {
 		Name = "Dialog",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -12),
+		-- над панелью инструментов Roblox внизу экрана (иначе она закрывает кнопки)
+		Position = UDim2.new(0.5, 0, 1, -Dialog.HOTBAR_GAP),
 		Size = UDim2.new(0.94, 0, 0, 196),
 		Visible = false,
 		ZIndex = 30,
@@ -124,7 +127,7 @@ function Dialog.Build(root)
 		Size = UDim2.new(0.22, 0, 0, 38), ZIndex = 31, Parent = frame,
 	}, C.card, nil, 18)
 	primary = Style.button({
-		Name = "Action", Text = "", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.78, -20, 1, -10),
+		Name = "Action", Text = "", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.78, -28, 1, -10),
 		Size = UDim2.new(0.36, 0, 0, 38), ZIndex = 31, Parent = frame,
 	}, C.green, nil, 18)
 	secondary.Activated:Connect(function()
@@ -201,6 +204,9 @@ function Dialog._primary()
 				Sounds.Play(status == "offer" and "Click" or "Reward")
 				if status == "ready" then
 					lastStatus[id] = nil
+					if rewardFn and res.reward then
+						rewardFn(res.reward, primary.AbsolutePosition + primary.AbsoluteSize / 2)
+					end
 				end
 			else
 				Sounds.Play("Deny")
@@ -254,7 +260,7 @@ local function markOf(model)
 	local bb = head:FindFirstChild("QuestMark")
 	if not bb then
 		bb = make("BillboardGui", {
-			Name = "QuestMark", Size = UDim2.fromOffset(44, 54), StudsOffset = Vector3.new(0, 4.2, 0),
+			Name = "QuestMark", Size = UDim2.fromOffset(40, 48), StudsOffset = Vector3.new(0, 3.8, 0),
 			AlwaysOnTop = false, LightInfluence = 0, MaxDistance = 120, Parent = head,
 		})
 		local l = make("TextLabel", {
@@ -352,9 +358,11 @@ local function step(dt, now)
 end
 Dialog._step = step
 
-function Dialog.Start(questRemote, notify)
+-- onReward(amount, screenPos) — монеты летят в счётчик от кнопки «Забрать»
+function Dialog.Start(questRemote, notify, onReward)
 	remote = questRemote
 	notifyFn = notify
+	rewardFn = onReward
 	ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
 		if who == player and prompt.Name == "TalkPrompt" then
 			local id = prompt:GetAttribute("NpcId")

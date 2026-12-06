@@ -300,8 +300,13 @@ function ToolService.GiveOwnedTools(player)
 	end
 	for _, cfg in ipairs(Config.Tools) do
 		if data.Tools[cfg.Id] and not hasTool(player, cfg.Id) then
-			local tool = ToolService.MakeTool(cfg.Id)
-			tool.Parent = backpack
+			-- ошибка в одном инструменте не должна оставить игрока без остальных
+			local ok, tool = pcall(ToolService.MakeTool, cfg.Id)
+			if ok and tool then
+				tool.Parent = backpack
+			else
+				warn("[ToolService] не удалось сделать инструмент", cfg.Id, tool)
+			end
 		end
 	end
 end
@@ -619,6 +624,26 @@ local function speedLoop()
 	end
 end
 
+-- Купленный инструмент не должен пропадать: если его нет ни в рюкзаке,
+-- ни в руках (выпал из мира вместе с персонажем, сломался при появлении),
+-- выдаём заново. Проверка дешёвая, раз в несколько секунд.
+local function restoreLoop()
+	while true do
+		task.wait(4)
+		for player, _ in pairs(state) do
+			local char = player.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health > 0 and player:FindFirstChildOfClass("Backpack") then
+				local okGive, err = pcall(ToolService.GiveOwnedTools, player)
+				if not okGive then
+					warn("[ToolService] не удалось вернуть инструменты", err)
+				end
+			end
+		end
+	end
+end
+ToolService._restoreLoop = restoreLoop
+
 ---------------------------------------------------------------------------
 -- После появления сразу даём в руки лучший инструмент: новичку не нужно
 -- искать клавишу «1» (а на телефоне клавиш вообще нет).
@@ -674,6 +699,7 @@ function ToolService.Init(deps)
 
 	task.spawn(speedLoop)
 	task.spawn(plowLoop)
+	task.spawn(restoreLoop)
 end
 
 function ToolService.AddPlayer(player)

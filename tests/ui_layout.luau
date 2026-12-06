@@ -22,6 +22,7 @@ local Goals = require(server:WaitForChild("GoalsService"))
 local client = StarterPlayer:WaitForChild("StarterPlayerScripts"):WaitForChild("Client")
 local UI = require(client:WaitForChild("UI"))
 local Hatch = require(client:WaitForChild("Hatch"))
+local Style = require(client:WaitForChild("Style"))
 
 -- Экраны в точках, уже без верхней полосы Roblox (36)
 local SCREENS = {
@@ -29,6 +30,8 @@ local SCREENS = {
 	{ "iPhone SE", 667, 339 },
 	{ "iPhone 14", 844, 354 },
 	{ "планшет", 1024, 732 },
+	{ "ноутбук", 1366, 625 },
+	{ "монитор", 1920, 977 },
 }
 
 -- Состояние «середины игры» с длинными числами
@@ -121,7 +124,14 @@ local function clickTarget(btn)
 	return nil
 end
 
+-- Экран облачного сервера 800x600: на экранах больше него поиск элементов
+-- под точкой не работает, поэтому клики там не проверяем.
 local function checkClick(where, btn)
+	local root = btn:FindFirstAncestor("Screen")
+	local view = btn:FindFirstAncestorOfClass("ScreenGui").AbsoluteSize
+	if root and (root.AbsoluteSize.X > view.X or root.AbsoluteSize.Y > view.Y) then
+		return
+	end
 	local got = clickTarget(btn)
 	check(where .. ": клик попадает в кнопку", got == btn,
 		got and got:GetFullName():gsub("^.-LayoutTest%.", "") or "ничего")
@@ -230,12 +240,35 @@ local ok, err = pcall(function()
 				checkClick(name .. ", магазин/" .. b.Name .. " «" .. (b:IsA("TextButton") and b.Text or "икона") .. "»", b)
 			end
 		end
+		-- мимо окна: попадаем в затемнение, оно закрывает магазин
+		local bd = root:FindFirstChild("ShopBackdrop")
+		check(name .. ": затемнение за магазином", bd and bd.Visible)
+		local view = screenGui.AbsoluteSize
+		if bd and root.AbsoluteSize.X <= view.X and root.AbsoluteSize.Y <= view.Y then
+			local pt = Vector2.new(root.AbsolutePosition.X + 4, root.AbsolutePosition.Y + root.AbsoluteSize.Y - 4)
+			local got
+			for _, o in ipairs(StarterGui:GetGuiObjectsAtPosition(pt.X, pt.Y)) do
+				if o:IsA("GuiButton") or o.Active then
+					got = o
+					break
+				end
+			end
+			check(name .. ": клик мимо окна попадает в затемнение", got == bd, got and got.Name or "ничего")
+		end
+		-- текст кнопок рисует отдельная надпись: градиент кнопки её не красит
+		for _, n in ipairs({ "ShopButton", "GoalsButton" }) do
+			local b = root:FindFirstChild(n)
+			local l = b and b:FindFirstChild("Label")
+			check(name .. ": " .. n .. " текст поверх градиента", l and b.TextTransparency == 1 and l.Text == b.Text
+				and l.TextColor3 == Style.C.text and not l:FindFirstChildOfClass("UIGradient"))
+		end
 		UI.OpenShop("Pets") -- на этой вкладке больше всего карточек
 		settle()
 		local list = shop:FindFirstChildWhichIsA("ScrollingFrame")
 		check(name .. ": список магазина прокручивается", list.ScrollingEnabled
 			and list.AbsoluteCanvasSize.Y > list.AbsoluteWindowSize.Y, tostring(list.AbsoluteCanvasSize))
 		shop.Visible = false
+		check(name .. ": затемнение убирается вместе с окном", bd and not bd.Visible)
 
 		-- Цели
 		UI.ToggleGoals()

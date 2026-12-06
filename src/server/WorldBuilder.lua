@@ -940,7 +940,7 @@ function WorldBuilder.Build()
 		part = part, model = model, surfaceText = surfaceText, prompt = prompt, buildTruck = buildTruck,
 		bench = bench, crate = crate, stall = stall, zoneBounds = WorldBuilder.ZoneBounds,
 	}
-	Mountain.BusStop(map, H, Vector3.new(36, 0, -7), 0, "Mountain", "Town")
+	Mountain.BusStop(map, H, Vector3.new(36, 0, -7), 0, "Mountain", "Town", Vector3.new(30, 0, 40), 1)
 
 	-- Рельеф, лес, камни
 	Decor.Terrain(PLAY, free, rng)
@@ -968,7 +968,7 @@ function WorldBuilder.Build()
 		return true
 	end
 	Decor.AddMounds(MP, freeM, rng, 14)
-	Decor.Scatter(mountainRoot, MP, freeM, rng, { name = "MountainNature", clusters = 12, singles = 24, edge = 300,
+	Decor.Scatter(mountainRoot, MP, freeM, rng, { name = "MountainNature", clusters = 12, singles = 24, edge = 300, bushes = false,
 		maxY = 90 })
 
 	-- Отвалы снега вдоль главной дороги (с разрывами, чтобы можно было перейти)

@@ -100,7 +100,7 @@ local function paintSetting(key)
 		ic.ImageTransparency = b.on and 0 or 0.45
 	end
 	Style.recolor(b.button, b.on and Style.C.blue or Style.C.disabled)
-	b.button.TextTransparency = b.on and 0 or 0.35
+	Style.textOf(b.button).TextTransparency = b.on and 0 or 0.35
 end
 
 function UI.SetSettings(settings)
@@ -543,6 +543,9 @@ function UI.Travel(placeName)
 		ZIndex = 50,
 		Parent = gui,
 	})
+	-- закрываем и полосу Roblox сверху (интерфейс начинается под ней)
+	veil.Position = UDim2.fromOffset(0, -80)
+	veil.Size = UDim2.new(1, 0, 1, 80)
 	local title = label({
 		Text = placeName,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -701,9 +704,28 @@ local function windowFrame(name, title, iconName)
 		Sounds.Play("Click")
 		f.Visible = false
 	end)
+	-- Затемнение за окном: нажатие мимо окна тоже закрывает его (так
+	-- привычнее, и не нужно целиться в крестик)
+	local backdrop = make("TextButton", {
+		Name = name .. "Backdrop",
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = Color3.fromRGB(8, 12, 22),
+		BackgroundTransparency = 0.6,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, -80),
+		Size = UDim2.new(1, 0, 1, 80),
+		Visible = false,
+		ZIndex = 0,
+		Parent = gui,
+	})
+	backdrop.Activated:Connect(function()
+		f.Visible = false
+	end)
 	-- окно открывается с «пружинкой»
 	local sc = make("UIScale", { Parent = f })
 	f:GetPropertyChangedSignal("Visible"):Connect(function()
+		backdrop.Visible = f.Visible
 		if f.Visible then
 			sc.Scale = 0.85
 			TweenService:Create(sc, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()

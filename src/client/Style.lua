@@ -149,9 +149,34 @@ function Style.button(props, color, iconName, maxText)
 	Style.corner(cornerR).Parent = btn
 	Style.outline(3).Parent = btn
 	Style.bevel(btn, color)
-	Style.textStroke(btn, 1.5)
 	btn.TextScaled = true
 	make("UITextSizeConstraint", { MaxTextSize = maxText or 20, Parent = btn })
+	-- Градиент объёма красит и собственный текст кнопки (белый становился
+	-- цвета кнопки и плохо читался). Поэтому текст рисует отдельная надпись
+	-- поверх, а btn.Text остаётся источником: надпись повторяет его.
+	btn.TextTransparency = 1
+	local text = make("TextLabel", {
+		Name = "Label",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Font = btn.Font,
+		Text = btn.Text,
+		TextColor3 = btn.TextColor3,
+		TextScaled = true,
+		ZIndex = btn.ZIndex,
+		Parent = btn,
+	})
+	make("UITextSizeConstraint", { MaxTextSize = maxText or 20, Parent = text })
+	Style.textStroke(text, 1.5)
+	btn:GetPropertyChangedSignal("Text"):Connect(function()
+		text.Text = btn.Text
+	end)
+	btn:GetPropertyChangedSignal("TextColor3"):Connect(function()
+		text.TextColor3 = btn.TextColor3
+	end)
+	btn:GetPropertyChangedSignal("ZIndex"):Connect(function()
+		text.ZIndex = btn.ZIndex
+	end)
 	local pad = make("UIPadding", {
 		PaddingLeft = UDim.new(0, 6),
 		PaddingRight = UDim.new(0, 6),
@@ -189,13 +214,18 @@ function Style.recolor(btn, color)
 	Style.bevel(btn, color)
 end
 
+-- Надпись кнопки из Style.button (или сама кнопка, если надписи нет)
+function Style.textOf(btn)
+	return btn:FindFirstChild("Label") or btn
+end
+
 -- Круглая кнопка закрытия с иконкой
 function Style.closeButton(parent)
 	local b = make("ImageButton", {
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -8, 0, 8),
-		Size = UDim2.fromOffset(40, 40),
+		Position = UDim2.new(1, -4, 0, 4),
+		Size = UDim2.fromOffset(44, 44),
 		BackgroundTransparency = 1,
 		Image = Icons.close or "",
 		ScaleType = Enum.ScaleType.Fit,

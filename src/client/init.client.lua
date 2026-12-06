@@ -338,6 +338,7 @@ end)
 local pendingCoins = 0
 local coinFlushScheduled = false
 local lastSell = nil -- { pos, at } — куда только что сдали снег: монеты полетят оттуда
+local lastReward = nil -- { pos, at } — точка на экране, где забрали награду жителя
 Remotes.Fx.OnClientEvent:Connect(function(kind, a, b, c)
 	if kind == "scoop" then
 		Effects.Scoop(a, b)
@@ -350,6 +351,19 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, a, b, c)
 		task.delay(math.clamp((b - a).Magnitude / 35, 0.4, 1.3), Sounds.PlayAt, "Land", b)
 	elseif kind == "travel" then
 		UI.Travel(a)
+		-- После переезда камера сохраняет прежний поворот и может оказаться
+		-- в навесе или автобусе. Ставим её за спину: персонаж смотрит туда,
+		-- куда стоит смотреть на новом месте (сервер переносит через 0,45 с).
+		task.delay(0.7, function()
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local cam = workspace.CurrentCamera
+			if hrp and cam then
+				local look = hrp.CFrame.LookVector
+				local head = hrp.Position + Vector3.new(0, 1.5, 0)
+				cam.CFrame = CFrame.lookAt(head - look * 13 + Vector3.new(0, 5, 0), head)
+			end
+		end)
 	elseif kind == "cleared" then
 		Effects.Cleared(a, b)
 		Sounds.PlayAt("Cleared", a)
@@ -387,6 +401,12 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, a, b, c)
 					pendingCoins = 0
 					local from = nil
 					local cam = workspace.CurrentCamera
+					if lastReward and os.clock() - lastReward.at < 1 then
+						from = lastReward.pos -- награда жителя: летят от кнопки «Забрать»
+						lastReward = nil
+						UI.FlyCoins(from, amount)
+						return
+					end
 					if lastSell and os.clock() - lastSell.at < 2 and cam then
 						local sp, onScreen = cam:WorldToScreenPoint(lastSell.pos)
 						if onScreen then
@@ -411,7 +431,9 @@ Backpacks.Start()
 Motion.Start()
 VehicleFx.Start()
 Dialog.Build()
-Dialog.Start(Remotes:WaitForChild("Quest"), UI.Notify)
+Dialog.Start(Remotes:WaitForChild("Quest"), UI.Notify, function(_, pos)
+	lastReward = { pos = pos, at = os.clock() }
+end)
 task.spawn(Ambient.Start) -- ждёт карту и снеговика
 workspace:GetAttributeChangedSignal("Blizzard"):Connect(function()
 	local on = workspace:GetAttribute("Blizzard") == true

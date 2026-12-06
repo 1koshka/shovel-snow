@@ -147,6 +147,7 @@ test("автобус", function()
 	for _, door in ipairs(doors) do
 		local pp = door:FindFirstChild("TravelPrompt")
 		check("кнопка поездки " .. tostring(pp and pp:GetAttribute("To")), pp and Config.GetRegion(pp:GetAttribute("To")))
+		check("поездка по короткому нажатию", pp and pp.HoldDuration == 0, pp and pp.HoldDuration)
 	end
 	for _, r in ipairs(Config.Regions) do
 		local a = TravelService.ArrivalFor(r.Id)
@@ -165,6 +166,18 @@ test("автобус", function()
 				end
 			end
 			check("у остановки свободно: " .. r.Id, #hits == 0, table.concat(hits, ", "))
+			-- камера встанет за спину персонажа: между ней и головой ни навеса,
+			-- ни автобуса (на них раньше упиралась камера после поездки)
+			local head = a.Position + Vector3.new(0, 4.6, 0)
+			local camPos = head - a.CFrame.LookVector * 13 + Vector3.new(0, 5, 0)
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Exclude
+			rp.FilterDescendantsInstances = { workspace.Terrain }
+			local block = workspace:Raycast(head, camPos - head, rp)
+			check("камере за спиной свободно: " .. r.Id, block == nil, block and block.Instance:GetFullName())
+			-- и впереди не стена: можно сразу идти
+			local front = workspace:Raycast(head - Vector3.new(0, 2, 0), a.CFrame.LookVector * 10, rp)
+			check("впереди свободно: " .. r.Id, front == nil, front and front.Instance:GetFullName())
 			local hit = workspace:Raycast(dest.Position, Vector3.new(0, -20, 0))
 			check("под ногами земля: " .. r.Id, hit ~= nil and hit.Position.Y > -1 and hit.Position.Y < 2,
 				hit and hit.Position.Y)
@@ -248,6 +261,14 @@ test("окно разговора на телефоне", function()
 				end
 			end
 			check(where .. ": текст влезает", #bad == 0, table.concat(bad, "; "))
+			-- панель инструментов Roblox занимает низ экрана (~70 точек)
+			local bottomGap = root.AbsolutePosition.Y + root.AbsoluteSize.Y - (frame.AbsolutePosition.Y + frame.AbsoluteSize.Y)
+			check(where .. ": окно над панелью инструментов", bottomGap >= 72, bottomGap)
+			local act, bye = frame:FindFirstChild("Action"), frame:FindFirstChild("Bye")
+			if bye.Visible then
+				local gap = bye.AbsolutePosition.X - (act.AbsolutePosition.X + act.AbsoluteSize.X)
+				check(where .. ": между кнопками зазор", gap >= 14, gap)
+			end
 			check(where .. ": на экране", #out == 0, table.concat(out, ", "))
 			local action = frame:FindFirstChild("Action")
 			check(where .. ": кнопка «" .. action.Text .. "»", action:GetAttribute("Status") == c[1],

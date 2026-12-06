@@ -26,7 +26,7 @@ local function accessory(model, head, name, size, offset, color, material, shape
 	p.Name = name
 	p.Size = size
 	p.Color = color
-	p.Material = material or Enum.Material.Fabric
+	p.Material = material or Enum.Material.SmoothPlastic -- ткань в тени выглядела бурой
 	if shape then
 		p.Shape = shape
 	end
@@ -53,7 +53,7 @@ end
 
 local HATS = {}
 function HATS.Scarf(model, head, h, look)
-	local cloth = Color3.fromRGB(206, 160, 58)
+	local cloth = Color3.fromRGB(252, 206, 52)
 	accessory(model, head, "Headscarf", Vector3.new(1.22, 0.82, 1.22) * h, CFrame.new(0, 0.3 * h, 0.07 * h), cloth,
 		nil, nil, true)
 	accessory(model, head, "ScarfBack", Vector3.new(0.98 * h, 0.85 * h, 0.22 * h), CFrame.new(0, -0.05 * h, 0.46 * h),
@@ -62,7 +62,7 @@ function HATS.Scarf(model, head, h, look)
 		cloth:Lerp(Color3.new(0, 0, 0), 0.15), nil, nil, true)
 end
 function HATS.Cap(model, head, h)
-	local navy = Color3.fromRGB(34, 48, 86)
+	local navy = Color3.fromRGB(44, 92, 190)
 	accessory(model, head, "CapCrown", Vector3.new(1.2, 0.64, 1.2) * h, CFrame.new(0, 0.4 * h, 0.04 * h), navy,
 		nil, nil, true)
 	accessory(model, head, "CapVisor", Vector3.new(0.8 * h, 0.06 * h, 0.5 * h), CFrame.new(0, 0.24 * h, -0.62 * h),
@@ -81,14 +81,14 @@ function HATS.DriverCap(model, head, h)
 		Color3.fromRGB(240, 196, 70), Enum.Material.Metal)
 end
 function HATS.Beanie(model, head, h)
-	accessory(model, head, "Beanie", Vector3.new(1.2, 0.76, 1.2) * h, CFrame.new(0, 0.36 * h, 0.02 * h),
-		Color3.fromRGB(244, 244, 246), nil, nil, true)
-	accessory(model, head, "BeanieBand", Vector3.new(0.18 * h, 1.22 * h, 1.22 * h),
+	accessory(model, head, "Beanie", Vector3.new(1.3, 0.84, 1.3) * h, CFrame.new(0, 0.38 * h, 0.02 * h),
+		Color3.fromRGB(250, 250, 252), nil, nil, true)
+	accessory(model, head, "BeanieBand", Vector3.new(0.18 * h, 1.32 * h, 1.32 * h),
 		CFrame.new(0, 0.2 * h, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(222, 52, 62), nil,
 		Enum.PartType.Cylinder)
-	accessory(model, head, "Pompom", Vector3.new(0.38, 0.38, 0.38) * h, CFrame.new(0, 0.78 * h, 0.02 * h),
+	accessory(model, head, "Pompom", Vector3.new(0.38, 0.38, 0.38) * h, CFrame.new(0, 0.84 * h, 0.02 * h),
 		Color3.fromRGB(222, 52, 62), nil, nil, true)
-	accessory(model, head, "Goggles", Vector3.new(0.92 * h, 0.24 * h, 0.12 * h), CFrame.new(0, 0.4 * h, -0.52 * h)
+	accessory(model, head, "Goggles", Vector3.new(0.92 * h, 0.22 * h, 0.12 * h), CFrame.new(0, 0.5 * h, -0.56 * h)
 		* CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(255, 150, 40), Enum.Material.Glass)
 end
 
@@ -102,30 +102,52 @@ end
 local function nameTag(head, npc)
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "NameTag"
-	bb.Size = UDim2.fromOffset(200, 46)
-	bb.StudsOffset = Vector3.new(0, 2.3, 0)
-	bb.MaxDistance = 60
+	bb.Size = UDim2.fromOffset(150, 44)
+	bb.StudsOffset = Vector3.new(0, 2.2, 0)
+	bb.MaxDistance = 45
 	bb.LightInfluence = 0
 	bb.Parent = head
+	-- тёмная плашка: надпись читается и на фоне других табличек
+	local bg = Instance.new("Frame")
+	bg.Name = "Plate"
+	bg.AnchorPoint = Vector2.new(0.5, 0)
+	bg.Position = UDim2.fromScale(0.5, 0)
+	bg.Size = UDim2.new(0, 0, 1, 0)
+	bg.AutomaticSize = Enum.AutomaticSize.X
+	bg.BackgroundColor3 = Color3.fromRGB(22, 32, 52)
+	bg.BackgroundTransparency = 0.25
+	bg.Parent = bb
+	Instance.new("UICorner", bg).CornerRadius = UDim.new(0, 10)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.Parent = bg
+	local list = Instance.new("UIListLayout")
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = bg
 	local n = Instance.new("TextLabel")
+	n.Name = "NpcName"
 	n.BackgroundTransparency = 1
-	n.Size = UDim2.new(1, 0, 0, 26)
+	n.Size = UDim2.fromOffset(0, 24)
+	n.AutomaticSize = Enum.AutomaticSize.X
 	n.Font = Enum.Font.FredokaOne
-	n.TextSize = 22
+	n.TextSize = 21
 	n.TextColor3 = Color3.fromRGB(255, 255, 255)
-	n.TextStrokeTransparency = 0.4
 	n.Text = npc.Name
-	n.Parent = bb
+	n.LayoutOrder = 1
+	n.Parent = bg
 	local r = Instance.new("TextLabel")
+	r.Name = "Role"
 	r.BackgroundTransparency = 1
-	r.Position = UDim2.fromOffset(0, 24)
-	r.Size = UDim2.new(1, 0, 0, 18)
+	r.Size = UDim2.fromOffset(0, 17)
+	r.AutomaticSize = Enum.AutomaticSize.X
 	r.Font = Enum.Font.GothamBold
-	r.TextSize = 14
+	r.TextSize = 13
 	r.TextColor3 = Color3.fromRGB(200, 214, 236)
-	r.TextStrokeTransparency = 0.5
 	r.Text = npc.Role
-	r.Parent = bb
+	r.LayoutOrder = 2
+	r.Parent = bg
 end
 
 function QuestService.BuildNpc(npc, parent)

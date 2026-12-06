@@ -519,9 +519,12 @@ function Decor.Lamp(parent, pos, yaw)
 		Color = dark, Material = Enum.Material.Metal, CanCollide = false, Parent = m })
 	snowPart({ Name = "HoodSnow", Size = V(1.3, 0.3, 1.3), CFrame = at(0, 9.9, -2.1) * CFrame.Angles(0, math.rad(45), 0),
 		Parent = m })
-	local bulb = part({ Name = "Bulb", Size = V(0.95, 1.1, 0.95), CFrame = at(0, 8.85, -2.1), Color = Color3.fromRGB(255, 226, 170),
-		Material = Enum.Material.Neon, Transparency = 0.1, CanCollide = false, CastShadow = false, Parent = m })
-	part({ Name = "LampBottom", Size = V(1.1, 0.22, 1.1), CFrame = at(0, 8.2, -2.1), Color = dark,
+	-- лампа — тёплый шарик под колпаком (большой светящийся куб днём
+	-- выглядел как белая плита в воздухе)
+	local bulb = part({ Name = "Bulb", Shape = Enum.PartType.Ball, Size = V(0.75, 0.75, 0.75), CFrame = at(0, 9.0, -2.1),
+		Color = Color3.fromRGB(255, 196, 110), Material = Enum.Material.Neon, Transparency = 0.15, CanCollide = false,
+		CastShadow = false, Parent = m })
+	part({ Name = "LampBottom", Size = V(0.4, 0.16, 0.4), CFrame = at(0, 8.6, -2.1), Color = dark,
 		Material = Enum.Material.Metal, CanCollide = false, Parent = m })
 	local light = Instance.new("PointLight")
 	light.Range = 18
@@ -610,6 +613,10 @@ function Decor.Scatter(parent, play, free, rng, opts)
 			elseif roll < 0.75 then
 				Decor.Rock(folder, V(p.X, y, p.Z), rng:NextNumber(0.6, 1.5), rng)
 				count.rocks += 1
+			elseif opts.bushes == false then
+				-- в горах вместо кустов молодые ёлочки: куст посреди
+				-- снежного поля издали похож на упавшую ёлку
+				pineAt(p.X, p.Z, rng:NextNumber(0.4, 0.6))
 			else
 				Decor.Bush(folder, V(p.X, y, p.Z), rng:NextNumber(0.8, 1.3), rng)
 			end

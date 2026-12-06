@@ -1,6 +1,6 @@
 -- Горный посёлок (второе место на карте) и автобусные остановки.
 --
---   Mountain.BusStop(parent, H, pos, yaw, toRegion) — остановка с автобусом
+--   Mountain.BusStop(parent, H, pos, yaw, toRegion, here, lookAt, side) — остановка с автобусом
 --   Mountain.Build(map, H, rng) — посёлок: дороги, озеро, база, подъёмник
 --
 -- H — помощники WorldBuilder: part, model, surfaceText, prompt, buildTruck,
@@ -108,7 +108,7 @@ end
 
 -- Остановка: навес со скамейкой и табличкой, рядом автобус.
 -- Начало — край тротуара, навес смотрит на дорогу (локальная -Z).
-function Mountain.BusStop(parent, H, pos, yaw, toRegion, here)
+function Mountain.BusStop(parent, H, pos, yaw, toRegion, here, lookAt, side)
 	local part, model = H.part, H.model
 	local region = Config.GetRegion(toRegion)
 	local m = model("BusStop", parent)
@@ -146,13 +146,17 @@ function Mountain.BusStop(parent, H, pos, yaw, toRegion, here)
 	local busBase = base * CF(0, 0, -6) * ANG(0, rad(-90), 0)
 	local _, door = bus(m, H, busBase, string.upper(region.Name),
 		toRegion == "Mountain" and Color3.fromRGB(40, 130, 150) or Color3.fromRGB(200, 70, 50))
-	local pp = H.prompt(door, "Поехать", "Автобус: " .. region.Name, 0.3)
+	local pp = H.prompt(door, "Поехать", "Автобус: " .. region.Name, 0)
 	pp.Name = "TravelPrompt"
 	pp.MaxActivationDistance = 14
 	pp:SetAttribute("To", toRegion)
 	CollectionService:AddTag(door, "BusDoor")
-	-- точка, куда приезжают в это место (у навеса, лицом к дороге)
-	local arrive = part({ Name = "Arrival", Size = V(2, 0.2, 2), CFrame = CF(at(-8, 0.1, 1.5).Position) * ANG(0, math.pi, 0),
+	-- Точка, куда приезжают в это место: за краем автобуса и в стороне от
+	-- навеса (side: -1 слева, 1 справа), лицом к lookAt — камера встанет за
+	-- спину и не упрётся в стекло
+	local spot = at(14.5 * (side or -1), 0.1, 0).Position
+	local face = lookAt and V(lookAt.X, spot.Y, lookAt.Z) or (spot + base.LookVector)
+	local arrive = part({ Name = "Arrival", Size = V(2, 0.2, 2), CFrame = CFrame.lookAt(spot, face),
 		Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = m })
 	arrive:SetAttribute("Region", here)
 	CollectionService:AddTag(arrive, "Arrival")
@@ -459,7 +463,7 @@ function Mountain.Build(map, H, rng)
 		Material = Enum.Material.Asphalt, Parent = root })
 
 	-- остановка (автобус обратно в город) и грузовик для сдачи снега
-	local _, arrive = Mountain.BusStop(root, H, V(1972, 0, -126.5), math.pi, "Town", "Mountain")
+	local _, arrive = Mountain.BusStop(root, H, V(1972, 0, -126.5), math.pi, "Town", "Mountain", V(2000, 0, 0))
 	H.buildTruck(root, V(2030, 0, -102), rad(-90))
 	signpost(root, H, V(2008.5, 0, -108), {
 		{ "Каток", rad(180) }, { "Лыжная база", 0 }, { "Подъёмник", rad(90) },
