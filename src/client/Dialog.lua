@@ -229,18 +229,13 @@ local function inside(btn, p)
 end
 Dialog._inside = inside
 
--- Где на самом деле нажали, в координатах кнопок. В игре координаты нажатия
--- и положения кнопок у этого окна расходились на высоту верхней панели
--- Roblox, поэтому пробуем оба варианта: точку нажатия и её же со сдвигом.
+-- Куда пришлось нажатие (координаты нажатия — в той же системе, что и
+-- положения кнопок: без верхней полосы Roblox)
 local function pressAt(p)
-	local inset = GuiService:GetGuiInset()
-	local mouse = UserInputService:GetMouseLocation()
-	for _, q in ipairs({ p, mouse - inset, p + inset, mouse }) do
-		if inside(secondary, q) then
-			return "bye"
-		elseif inside(primary, q) then
-			return "primary"
-		end
+	if inside(secondary, p) then
+		return "bye"
+	elseif inside(primary, p) then
+		return "primary"
 	end
 	return nil
 end
@@ -339,17 +334,6 @@ function Dialog.Open(npcId)
 	openId = npcId
 	render()
 	if not wasOpen then
-		-- для поиска причины «кнопки не нажимаются»: какие экраны сейчас есть
-		local pg = player and player:FindFirstChildOfClass("PlayerGui")
-		if pg then
-			local guis = {}
-			for _, g in ipairs(pg:GetChildren()) do
-				if g:IsA("ScreenGui") and g.Enabled then
-					table.insert(guis, g.Name .. "(" .. g.DisplayOrder .. ")")
-				end
-			end
-			print("[Разговор] открыт; мышь=" .. UserInputService.MouseBehavior.Name .. "; экраны: " .. table.concat(guis, ", "))
-		end
 		hidePrompts()
 		if onOpenFn then
 			onOpenFn()
