@@ -277,6 +277,16 @@ test("окно разговора на телефоне", function()
 			table.insert(results.logs, where .. ": «" .. speech.Text .. "» шрифт " .. speech.TextBounds.Y)
 		end
 		Dialog.Close()
+		check(sc[1] .. ": подсказки включены после закрытия", #Dialog._hiddenPrompts == 0)
+		-- магазин и разговор не открыты одновременно
+		local closedByShop = false
+		Dialog.OnOpen(function()
+			closedByShop = true
+		end)
+		Dialog.Open("Driver")
+		check(sc[1] .. ": открытие разговора закрывает магазин", closedByShop)
+		Dialog.OnOpen(nil)
+		Dialog.Close()
 		root:Destroy()
 	end
 	sg:Destroy()

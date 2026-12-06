@@ -131,6 +131,7 @@ function Dialog.Build(root)
 		Size = UDim2.new(0.36, 0, 0, 38), ZIndex = 31, Parent = frame,
 	}, C.green, nil, 18)
 	secondary.Activated:Connect(function()
+		print("[Разговор] нажата «Пока»")
 		Sounds.Play("Click")
 		Dialog.Close()
 	end)
@@ -218,12 +219,58 @@ function Dialog._primary()
 	end
 end
 
+-- Пока окно открыто, подсказки рядом («Поговорить», «Поехать», «Сдать
+-- снег»...) прячем: их можно нажать мышью, и нажатие по кнопке окна
+-- уходило в подсказку за ним. Включаем обратно при закрытии.
+local hiddenPrompts = {}
+local onOpenFn = nil
+
+local function hidePrompts()
+	local char = player and player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		return
+	end
+	for _, pp in ipairs(workspace:GetDescendants()) do
+		if pp:IsA("ProximityPrompt") and pp.Enabled then
+			local at = pp.Parent
+			local pos = at and (at:IsA("BasePart") and at.Position or at:IsA("Attachment") and at.WorldPosition)
+			if pos and (pos - hrp.Position).Magnitude < 40 then
+				pp.Enabled = false
+				table.insert(hiddenPrompts, pp)
+			end
+		end
+	end
+end
+
+local function restorePrompts()
+	for _, pp in ipairs(hiddenPrompts) do
+		if pp.Parent then
+			pp.Enabled = true
+		end
+	end
+	table.clear(hiddenPrompts)
+end
+Dialog._hiddenPrompts = hiddenPrompts
+
+-- fn() вызывается при открытии окна (закрыть магазин и т.п.)
+function Dialog.OnOpen(fn)
+	onOpenFn = fn
+end
+
 function Dialog.Open(npcId)
 	if not frame or not Config.GetQuestNpc(npcId) then
 		return
 	end
+	local wasOpen = openId ~= nil
 	openId = npcId
 	render()
+	if not wasOpen then
+		hidePrompts()
+		if onOpenFn then
+			onOpenFn()
+		end
+	end
 	if not frame.Visible then
 		frame.Visible = true
 		local sc = frame:FindFirstChildOfClass("UIScale") or make("UIScale", { Parent = frame })
@@ -234,6 +281,7 @@ end
 
 function Dialog.Close()
 	openId = nil
+	restorePrompts()
 	if frame then
 		frame.Visible = false
 	end
@@ -363,6 +411,10 @@ function Dialog.Start(questRemote, notify, onReward)
 	remote = questRemote
 	notifyFn = notify
 	rewardFn = onReward
+	-- после смерти или перезахода окно закрывается и подсказки включаются
+	player.CharacterAdded:Connect(function()
+		Dialog.Close()
+	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
 		if who == player and prompt.Name == "TalkPrompt" then
 			local id = prompt:GetAttribute("NpcId")

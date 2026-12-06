@@ -193,7 +193,7 @@ function UI.Build(onShopAction, onSetting, root)
 	local shopBtn = Style.button({ Name = "ShopButton", Text = "Магазин", Parent = gui }, Style.C.red, "shop")
 	shopBtn.Activated:Connect(function()
 		Sounds.Play("Click")
-		UI.ToggleShop()
+		UI.ToggleShop("кнопка «Магазин»")
 	end)
 	goalsBtn = Style.button({ Name = "GoalsButton", Text = "Задания", Parent = gui }, Style.C.blue, "quests")
 	goalsBadge = make("TextLabel", {
@@ -220,7 +220,7 @@ function UI.Build(onShopAction, onSetting, root)
 		if shopFrame and shopFrame.Visible and currentTab == "Pets" then
 			shopFrame.Visible = false
 		else
-			UI.OpenShop("Pets")
+			UI.OpenShop("Pets", "кнопка «Питомцы»")
 		end
 	end)
 	local inviteBtn = Style.button({ Name = "InviteButton", Text = "Позвать друзей", Parent = gui }, Style.C.green,
@@ -1211,7 +1211,15 @@ function UI.SetState(s)
 	end
 end
 
-function UI.OpenShop(tab)
+local shopOpenFn = nil
+-- fn() вызывается при открытии магазина (закрыть окно разговора)
+function UI.OnShopOpen(fn)
+	shopOpenFn = fn
+end
+
+-- source — кто открыл (видно в консоли F9, помогает искать лишние открытия)
+function UI.OpenShop(tab, source)
+	print("[Магазин] открыт:", source or "?", tab or "")
 	if tab then
 		currentTab = tab
 		rebirthConfirm = false
@@ -1222,6 +1230,9 @@ function UI.OpenShop(tab)
 		end
 		shopFrame.Visible = true
 		UI.RefreshShop()
+		if shopOpenFn then
+			shopOpenFn()
+		end
 	end
 end
 
@@ -1234,12 +1245,12 @@ function UI.CloseShop()
 	return was
 end
 
-function UI.ToggleShop()
+function UI.ToggleShop(source)
 	if shopFrame then
 		if shopFrame.Visible then
 			shopFrame.Visible = false
 		else
-			UI.OpenShop()
+			UI.OpenShop(nil, source)
 		end
 	end
 end

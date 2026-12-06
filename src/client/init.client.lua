@@ -243,7 +243,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.B then
-		UI.ToggleShop()
+		UI.ToggleShop("клавиша B")
 	end
 end)
 
@@ -258,7 +258,7 @@ UI.Build(function(action, id)
 			Sounds.Play("Reward")
 			UI.Notify(msg, "big", "egg")
 			if shopWasOpen then
-				UI.OpenShop("Pets") -- удобно открыть следующее яйцо
+				UI.OpenShop("Pets", "после яйца") -- удобно открыть следующее яйцо
 			end
 		end)
 		return
@@ -331,7 +331,7 @@ Remotes.Notify.OnClientEvent:Connect(function(text, kind, icon)
 	UI.Notify(text, kind, icon)
 end)
 Remotes.OpenShop.OnClientEvent:Connect(function(tab)
-	UI.OpenShop(tab)
+	UI.OpenShop(tab, "прилавок (подсказка в мире)")
 end)
 
 -- Монеты от снегоуборщика приходят часто — собираем их в одну всплывашку
@@ -431,6 +431,9 @@ Backpacks.Start()
 Motion.Start()
 VehicleFx.Start()
 Dialog.Build()
+-- магазин и разговор не открыты одновременно
+Dialog.OnOpen(UI.CloseShop)
+UI.OnShopOpen(Dialog.Close)
 Dialog.Start(Remotes:WaitForChild("Quest"), UI.Notify, function(_, pos)
 	lastReward = { pos = pos, at = os.clock() }
 end)
