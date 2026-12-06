@@ -65,7 +65,7 @@ function Dialog.Build(root)
 		Position = UDim2.new(0.5, 0, 1, -Dialog.HOTBAR_GAP),
 		Size = UDim2.new(0.94, 0, 0, 196),
 		Visible = false,
-		ZIndex = 30,
+		ZIndex = 15, -- над окнами интерфейса, под летящими монетами (20) и затемнением поездки (50)
 		Parent = parent,
 	})
 	make("UISizeConstraint", { MaxSize = Vector2.new(560, 196), Parent = frame })
@@ -228,6 +228,23 @@ local function inside(btn, p)
 	return p.X >= a.X and p.X <= b.X and p.Y >= a.Y and p.Y <= b.Y
 end
 Dialog._inside = inside
+
+-- Где на самом деле нажали, в координатах кнопок. В игре координаты нажатия
+-- и положения кнопок у этого окна расходились на высоту верхней панели
+-- Roblox, поэтому пробуем оба варианта: точку нажатия и её же со сдвигом.
+local function pressAt(p)
+	local inset = GuiService:GetGuiInset()
+	local mouse = UserInputService:GetMouseLocation()
+	for _, q in ipairs({ p, mouse - inset, p + inset, mouse }) do
+		if inside(secondary, q) then
+			return "bye"
+		elseif inside(primary, q) then
+			return "primary"
+		end
+	end
+	return nil
+end
+Dialog._pressAt = pressAt
 
 -- что лежит под точкой (для консоли F9)
 local function describeAt(p)
@@ -484,9 +501,10 @@ function Dialog.Start(questRemote, notify, onReward)
 		local t = input.UserInputType
 		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
 			local p = Vector2.new(input.Position.X, input.Position.Y)
-			print(string.format("[Разговор] нажатие %d,%d (мышь %s) занято=%s мышь=%s выбрано=%s; под ним: %s",
-				p.X, p.Y, tostring(UserInputService:GetMouseLocation()), tostring(processed),
-				UserInputService.MouseBehavior.Name, tostring(GuiService.SelectedObject), describeAt(p)))
+			local a, b = secondary.AbsolutePosition, primary.AbsolutePosition
+			print(string.format("[Разговор] нажатие %d,%d (мышь %s, полоса %s) занято=%s; «Пока» %d,%d; главная %d,%d; под ним: %s",
+				p.X, p.Y, tostring(UserInputService:GetMouseLocation()), tostring(GuiService:GetGuiInset()),
+				tostring(processed), a.X, a.Y, b.X, b.Y, describeAt(p)))
 		elseif t == Enum.UserInputType.Keyboard and not processed then
 			if input.KeyCode == Enum.KeyCode.Q then
 				Dialog._press("bye", "клавиша Q")
@@ -503,13 +521,10 @@ function Dialog.Start(questRemote, notify, onReward)
 		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
 			local p = Vector2.new(input.Position.X, input.Position.Y)
 			-- кнопка сама сработает в этом же кадре; если нет — срабатываем мы
-			task.defer(function()
-				if inside(secondary, p) then
-					Dialog._press("bye", "своё нажатие")
-				elseif inside(primary, p) then
-					Dialog._press("primary", "своё нажатие")
-				end
-			end)
+			local which = pressAt(p)
+			if which then
+				task.defer(Dialog._press, which, "своё нажатие")
+			end
 		end
 	end)
 	remote = questRemote

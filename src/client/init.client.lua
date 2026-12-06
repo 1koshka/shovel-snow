@@ -430,7 +430,7 @@ Pets.Start()
 Backpacks.Start()
 Motion.Start()
 VehicleFx.Start()
-Dialog.Build()
+Dialog.Build(UI.Root()) -- в общий экран интерфейса: там нажатия попадают куда надо
 -- магазин и разговор не открыты одновременно
 Dialog.OnOpen(UI.CloseShop)
 UI.OnShopOpen(Dialog.Close)
