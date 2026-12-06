@@ -40,8 +40,29 @@ local ok, err = pcall(function()
 	Goals.CheckDay(d, T0 + DAY)
 	check("второй день подряд: серия 2", d.Daily.Streak == 2)
 	check("награда дня 2", d.Coins == Config.DailyRewards[1] + Config.DailyRewards[2], d.Coins)
-	Goals.CheckDay(d, T0 + 3 * DAY)
-	check("пропуск дня сбрасывает серию", d.Daily.Streak == 1)
+	check("с начала есть одна чашка тёплого чая", d.Daily.Freezes == Config.StreakFreezeStart, d.Daily.Freezes)
+	local evTea = Goals.CheckDay(d, T0 + 3 * DAY)
+	check("пропуск дня: тёплый чай сохраняет серию", d.Daily.Streak == 3 and d.Daily.Freezes == 0,
+		string.format("серия %d, чай %d", d.Daily.Streak, d.Daily.Freezes))
+	local told = false
+	for _, e in ipairs(evTea) do
+		told = told or (e.Text:find("Тёплый чай") ~= nil)
+	end
+	check("игроку сказали, что чай сохранил серию", told)
+	Goals.CheckDay(d, T0 + 5 * DAY)
+	check("пропуск без чая сбрасывает серию", d.Daily.Streak == 1)
+	-- неделя подряд даёт чашку
+	local dw = fresh()
+	dw.Daily.Freezes = 0
+	for i = 0, 6 do
+		Goals.CheckDay(dw, T0 + i * DAY)
+	end
+	check("7 дней подряд: +1 тёплый чай", dw.Daily.Streak == 7 and dw.Daily.Freezes == 1, dw.Daily.Freezes)
+	dw.Daily.Freezes = Config.StreakFreezeMax
+	for i = 7, 13 do
+		Goals.CheckDay(dw, T0 + i * DAY)
+	end
+	check("чая не больше максимума", dw.Daily.Freezes == Config.StreakFreezeMax, dw.Daily.Freezes)
 
 	-- Задания
 	local d2 = fresh()

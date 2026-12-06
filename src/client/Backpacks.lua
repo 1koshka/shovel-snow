@@ -67,12 +67,36 @@ local function build()
 		add("Strap", { Size = Vector3.new(0.22, 0.3, 0.5), Color = dark, Material = Enum.Material.SmoothPlastic },
 			CFrame.new(x, BODY.Y / 2 - 0.25, -BODY.Z / 2 - 0.15))
 	end
+	-- на спинке рюкзака число: сколько снега внутри (видят все)
+	local body = parts[1].part
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Count"
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 60
+	gui.LightInfluence = 0
+	gui.MaxDistance = 60
+	local text = Instance.new("TextLabel")
+	text.Name = "Text"
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(0.94, 0.3)
+	text.Position = UDim2.fromScale(0.03, 0.12)
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.Text = ""
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Color = Color3.fromRGB(20, 40, 70)
+	stroke.Parent = text
+	text.Parent = gui
+	gui.Parent = body
 	local snow = add("Snow", { Size = Vector3.new(BODY.X - 0.1, 1, BODY.Z - 0.1), Color = Color3.fromRGB(245, 248, 255),
 		Material = Enum.Material.Snow, Transparency = 1 }, CFrame.new(0, BODY.Y / 2, 0))
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = snow
-	return m, parts, snow
+	return m, parts, snow, text
 end
 
 local function torsoOf(char)
@@ -119,14 +143,19 @@ local function step(_, camPosArg)
 				e.fill = target
 			end
 			placeModel(e, torso)
+			local label = string.format("%d/%d", math.floor((e.getLoad() or 0) + 0.5), math.floor(cap or 0))
+			if e.countText and e.countText.Text ~= label then
+				e.countText.Text = label
+				e.countText.TextColor3 = target >= 0.999 and Color3.fromRGB(255, 120, 110) or Color3.new(1, 1, 1)
+			end
 		end
 	end
 end
 
 local function trackKey(key, getChar, getLoad, getCap)
-	local model, parts, snow = build()
+	local model, parts, snow, countText = build()
 	tracked[key] = { getChar = getChar, getLoad = getLoad, getCap = getCap, model = model, parts = parts,
-		snow = snow, scale = 1, fill = 0 }
+		snow = snow, countText = countText, scale = 1, fill = 0 }
 	return tracked[key]
 end
 

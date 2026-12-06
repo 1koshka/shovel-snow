@@ -317,4 +317,109 @@ test("снегопад не пачкает расчищенное, пока на
 	end)
 end)
 
+test("подарки с неба", function()
+	local Gift = deps.GiftService
+	check("сервис подарков запущен", Gift ~= nil)
+	-- место у остановки автобуса в городе: ровно, не на участке
+	local around = Vector3.new(20, 0, -10)
+	local found, bad = 0, 0
+	for _ = 1, 12 do
+		local spot = Gift.FindSpot(around, Config.Gifts.MinDist, Config.Gifts.MaxDist)
+		if spot then
+			found += 1
+			for _, z in ipairs(Config.Zones) do
+				if math.abs(spot.X - z.Center.X) < z.Size.X / 2 and math.abs(spot.Z - z.Center.Z) < z.Size.Y / 2 then
+					bad += 1
+				end
+			end
+			if math.abs(spot.Y) > 3 then
+				bad += 1
+			end
+		end
+	end
+	check("находится место для подарка", found >= 10, found)
+	check("подарок не падает на участки со снегом и в ямы", bad == 0, bad)
+
+	local spot = Gift.FindSpot(around, Config.Gifts.MinDist, Config.Gifts.MaxDist)
+	local model = Gift.Spawn(spot, 0.3)
+	local box = model.PrimaryPart
+	check("подарок появился высоко в небе", box.Position.Y > spot.Y + 30, box.Position.Y)
+	check("есть парашют", model:FindFirstChild("Canopy") ~= nil)
+	local prompt = box:FindFirstChild("OpenPrompt")
+	check("пока падает, открыть нельзя", prompt and prompt.Enabled == false)
+	local beacon = box:FindFirstChild("Beacon")
+	check("значок над подарком виден сквозь дома", beacon and beacon.AlwaysOnTop and beacon.MaxDistance >= 300)
+	task.wait(0.8)
+	check("подарок приземлился", math.abs(box.Position.Y - box.Size.Y / 2 - spot.Y) < 0.2, box.Position.Y - spot.Y)
+	check("парашют убран после приземления", model:FindFirstChild("Canopy") == nil)
+	check("после приземления можно открыть", prompt.Enabled == true)
+	check("бант и лента на месте", model:FindFirstChild("RibbonA") ~= nil and (model:FindFirstChild("RibbonA").Position - box.Position).Magnitude < 1)
+
+	local DataService = deps.DataService
+	local fake = Instance.new("Folder")
+	fake.Name = "GiftFake"
+	local d = DataService._DefaultData()
+	d.Daily.Freezes = Config.StreakFreezeMax -- чай уже полный, значит точно монеты
+	DataService._SetProfile(fake, d)
+	local kind, amount = Gift.Claim(fake, model)
+	check("в подарке монеты", kind == "coins" and amount > 0 and d.Coins == amount, tostring(kind) .. " " .. tostring(amount))
+	check("открытый подарок исчез", model.Parent == nil)
+	check("второй раз не открыть", Gift.Claim(fake, model) == nil)
+
+	-- с пустой чашкой иногда выпадает чай
+	local teaSeen = false
+	for _ = 1, 40 do
+		local m = Gift.Spawn(spot, 0)
+		d.Daily.Freezes = 0
+		local k = Gift.Claim(fake, m)
+		if k == "tea" then
+			teaSeen = d.Daily.Freezes == 1
+			break
+		end
+	end
+	check("в подарке бывает тёплый чай", teaSeen)
+	DataService._SetProfile(fake, nil)
+	check("подарки не копятся", Gift.ActiveCount() == 0, Gift.ActiveCount())
+end)
+
+test("значки-маяки над местами", function()
+	local client = game:GetService("StarterPlayer").StarterPlayerScripts:WaitForChild("Client")
+	local Beacons = require(client:WaitForChild("Beacons"))
+	local holder = Instance.new("Folder")
+	holder.Parent = workspace
+	Beacons.Start(holder)
+	local items = Beacons._Items()
+	local kinds = {}
+	for _, e in pairs(items) do
+		kinds[e.kind] = (kinds[e.kind] or 0) + 1
+	end
+	check("значки у магазина, питомцев, автобуса и сдачи", (kinds.ShopPoint or 0) >= 1 and (kinds.PetShopPoint or 0) >= 1
+		and (kinds.BusDoor or 0) >= 1 and (kinds.SellPoint or 0) >= 2,
+		string.format("%d %d %d %d", kinds.ShopPoint or 0, kinds.PetShopPoint or 0, kinds.BusDoor or 0, kinds.SellPoint or 0))
+	local shop = CollectionService:GetTagged("ShopPoint")[1]
+	local function shown(part)
+		return items[part] and items[part].gui.Enabled
+	end
+	Beacons._Update(shop.Position + Vector3.new(0, 0, 8))
+	check("у самого магазина значок прячется", not shown(shop))
+	Beacons._Update(shop.Position + Vector3.new(0, 0, 100))
+	check("издалека значок магазина виден", shown(shop))
+	local sells = 0
+	for part, e in pairs(items) do
+		if e.kind == "SellPoint" and e.gui.Enabled then
+			sells += 1
+		end
+	end
+	check("из точек сдачи видна только ближайшая", sells == 1, sells)
+	Beacons._Update(shop.Position + Vector3.new(0, 0, 100), true)
+	sells = 0
+	for part, e in pairs(items) do
+		if e.kind == "SellPoint" and e.gui.Enabled then
+			sells += 1
+		end
+	end
+	check("с полным рюкзаком значок сдачи не дублирует луч", sells == 0, sells)
+	holder:Destroy()
+end)
+
 return results

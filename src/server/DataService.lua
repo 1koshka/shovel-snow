@@ -36,7 +36,7 @@ local function defaultData()
 		Zones = { Path = true },
 		Stats = { Sold = 0, Blown = 0, Cleared = 0, Earned = 0, BlizzardSnow = 0, BestStreak = 0, Rebirths = 0, Hatched = 0, Trips = 0 },
 		Achievements = {},
-		Daily = { Day = 0, Streak = 0, Tasks = {}, AllDone = false },
+		Daily = { Day = 0, Streak = 0, Tasks = {}, AllDone = false, Freezes = 1 },
 		Weekly = { Week = 0, Snow = 0 },
 		Settings = { Music = true, Sfx = true },
 		Pets = {}, -- [Id питомца] = сколько штук

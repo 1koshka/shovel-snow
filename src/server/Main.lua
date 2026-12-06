@@ -18,6 +18,7 @@ local PetService = require(script.Parent.PetService)
 local TutorialService = require(script.Parent.TutorialService)
 local TravelService = require(script.Parent.TravelService)
 local QuestService = require(script.Parent.QuestService)
+local GiftService = require(script.Parent.GiftService)
 local Analytics = require(script.Parent.Analytics)
 
 local Main = {}
@@ -64,6 +65,7 @@ function Main.Start()
 		PetService = PetService,
 		TravelService = TravelService,
 		QuestService = QuestService,
+		GiftService = GiftService,
 		Remotes = Remotes,
 	}
 	GoalsService.Init(deps)
@@ -74,6 +76,7 @@ function Main.Start()
 	ShopService.Init(deps)
 	TravelService.Init(deps)
 	QuestService.Init(deps)
+	GiftService.Init(deps)
 	DataService.Start()
 	SnowService.Start()
 

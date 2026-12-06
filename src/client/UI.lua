@@ -1130,10 +1130,10 @@ function UI.RefreshGoals()
 		local nextIdx = streak % #Config.DailyRewards + 1
 		local nextReward = math.floor(Config.DailyRewards[nextIdx] * Config.RewardScale(state.Zones))
 		goalsHeaderIcon.Image = Style.Icons.fire or ""
-		goalsHeader.Text = string.format("Серия %d %s. Завтра за вход %s монет\nНовые задания через %s",
+		goalsHeader.Text = string.format("Серия %d %s, тёплый чай: %d. Завтра за вход %s монет\nНовые задания через %s",
 			streak, (streak % 10 == 1 and streak % 100 ~= 11) and "день" or
 				((streak % 10 >= 2 and streak % 10 <= 4 and (streak % 100 < 12 or streak % 100 > 14)) and "дня" or "дней"),
-			formatNumber(nextReward), timeUntilNextDay())
+			d.Freezes or 0, formatNumber(nextReward), timeUntilNextDay())
 		for i, t in ipairs(d.Tasks or {}) do
 			local cfg = Config.GetTask(t.Id)
 			if cfg then

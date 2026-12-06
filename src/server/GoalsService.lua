@@ -80,8 +80,33 @@ function GoalsService.CheckDay(data, now)
 	if d.Day == day then
 		return events
 	end
-	d.Streak = (d.Day == day - 1) and (d.Streak + 1) or 1
+	-- пропущенные дни закрываем «тёплым чаем», если его хватает
+	local missed = day - d.Day - 1
+	local tea = d.Freezes or 0
+	local saved = 0
+	if d.Day > 0 and d.Streak > 0 and missed == 0 then
+		d.Streak += 1
+	elseif d.Day > 0 and d.Streak > 0 and missed >= 1 and missed <= tea then
+		d.Freezes = tea - missed
+		d.Streak += 1
+		saved = missed
+	else
+		d.Streak = 1
+	end
 	d.Day = day
+	if saved > 0 then
+		table.insert(events, {
+			Text = string.format("Тёплый чай сохранил серию дней (пропущено: %d). Осталось чашек: %d", saved, d.Freezes),
+			Icon = "fire",
+		})
+	end
+	if d.Streak % 7 == 0 and (d.Freezes or 0) < Config.StreakFreezeMax then
+		d.Freezes = (d.Freezes or 0) + 1
+		table.insert(events, {
+			Text = "Неделя подряд! +1 тёплый чай: пропустишь день, и серия не сгорит",
+			Icon = "fire",
+		})
+	end
 	d.Tasks = pickTasks(data, day)
 	d.AllDone = false
 

@@ -15,6 +15,7 @@ local Social = require(script:WaitForChild("Social"))
 local Hatch = require(script:WaitForChild("Hatch"))
 local Style = require(script:WaitForChild("Style"))
 local Backpacks = require(script:WaitForChild("Backpacks"))
+local Beacons = require(script:WaitForChild("Beacons"))
 local Motion = require(script:WaitForChild("Motion"))
 local Ambient = require(script:WaitForChild("Ambient"))
 local VehicleFx = require(script:WaitForChild("VehicleFx"))
@@ -386,6 +387,12 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, a, b, c)
 				Ambient.OnSold(b)
 			end
 		end)
+	elseif kind == "giftland" then
+		Effects.Puff(a + Vector3.new(0, 0.5, 0))
+		Sounds.PlayAt("Land", a)
+	elseif kind == "giftopen" then
+		Effects.Cleared(a, Vector2.new(5, 5))
+		Sounds.PlayAt("Cleared", a)
 	elseif kind == "sfx" then
 		Sounds.Play(a)
 	elseif kind == "coins" then
@@ -427,6 +434,7 @@ Effects.StartSnowfall()
 Sounds.Start()
 Pets.Start()
 Backpacks.Start()
+Beacons.Start()
 Motion.Start()
 VehicleFx.Start()
 Dialog.Build(UI.Root()) -- в общий экран интерфейса: там нажатия попадают куда надо

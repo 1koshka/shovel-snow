@@ -185,7 +185,7 @@ function Effects.Cleared(center, size)
 	for _ = 1, 40 do
 		local p = Vector3.new(
 			center.X + (math.random() - 0.5) * size.X,
-			1,
+			center.Y + 1,
 			center.Z + (math.random() - 0.5) * size.Y
 		)
 		local ball = snowBall(0.7, p)
