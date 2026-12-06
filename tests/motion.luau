@@ -21,17 +21,28 @@ end
 require(ServerScriptService:WaitForChild("Server"):WaitForChild("Main")).Start()
 local client = StarterPlayer:WaitForChild("StarterPlayerScripts"):WaitForChild("Client")
 local Motion = require(client.Motion)
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
 local Ambient = require(client.Ambient)
 
 test("кривая замаха", function()
 	local a0, w0 = Motion._curve(0)
-	local aDown = Motion._curve(0.35)
-	local aUp = Motion._curve(0.62)
+	local aDown = Motion._curve(0.4)
+	local aUp = Motion._curve(0.7)
 	local a1, w1 = Motion._curve(1)
 	check("замах начинается с покоя", math.abs(a0) < 0.01 and math.abs(w0) < 0.01)
-	check("лопата уходит вниз в снег", aDown < -30, aDown)
-	check("потом рывок вверх", aUp > 20, aUp)
+	check("лопата уходит вниз в снег", aDown < -20, aDown)
+	check("потом вверх", aUp > 10, aUp)
 	check("и возврат в покой", math.abs(a1) < 0.01 and math.abs(w1) < 0.01, a1)
+	-- плавность: на кривой нет скачков (60 точек, соседние отличаются меньше чем на 6°)
+	local worst, prev = 0, Motion._curve(0)
+	for i = 1, 60 do
+		local a = Motion._curve(i / 60)
+		worst = math.max(worst, math.abs(a - prev))
+		prev = a
+	end
+	check("рука не скачет между кадрами", worst < 6, worst)
+	check("замах короче перерыва между взмахами лопатой", Motion._SWING_TIME <= Config.GetTool("Shovel").Cooldown,
+		Motion._SWING_TIME)
 end)
 
 test("замах двигает руку и возвращает её", function()

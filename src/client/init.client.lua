@@ -3,7 +3,6 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -132,22 +131,6 @@ end
 local holding = false
 local loopRunning = false
 
-local function swingShovel(tool)
-	local original = tool:GetAttribute("BaseGrip")
-	if not original then
-		tool:SetAttribute("BaseGrip", tool.Grip)
-		original = tool.Grip
-	end
-	local down = original * CFrame.Angles(math.rad(-20), 0, 0)
-	local t1 = TweenService:Create(tool, TweenInfo.new(0.12, Enum.EasingStyle.Quad), { Grip = down })
-	t1:Play()
-	t1.Completed:Once(function()
-		if tool.Parent then
-			TweenService:Create(tool, TweenInfo.new(0.18, Enum.EasingStyle.Quad), { Grip = original }):Play()
-		end
-	end)
-end
-
 local function startUsing(tool)
 	holding = true
 	if loopRunning then
@@ -164,7 +147,9 @@ local function startUsing(tool)
 		while holding and cfg and tool.Parent == player.Character do
 			Remotes.UseTool:FireServer()
 			if cfg.Kind == "Scoop" then
-				swingShovel(tool)
+				-- Взмах — только рукой и корпусом. Хват (Tool.Grip) не трогаем:
+				-- при каждом его изменении Roblox заново приваривает лопату к руке,
+				-- и она дёргалась при копании.
 				Motion.Swing(player.Character)
 			elseif jet then
 				jet.Enabled = true

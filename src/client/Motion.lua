@@ -13,7 +13,7 @@ local player = Players.LocalPlayer
 ---------------------------------------------------------------------------
 -- Замах лопатой
 ---------------------------------------------------------------------------
-local SWING_TIME = 0.42
+local SWING_TIME = 0.38 -- короче перерыва между взмахами лопатой (0,4 с)
 local swings = {} -- [character] = { t0, motors = { {motor, base, kind} } }
 local baseC0 = setmetatable({}, { __mode = "k" })
 
@@ -51,18 +51,19 @@ local function motorsOf(char)
 	return list
 end
 
--- Кривая замаха: вниз в снег, рывок вверх, возврат. Углы в градусах.
+-- Кривая замаха: плавно вниз в снег, вверх, возврат. Углы в градусах.
+-- Замахи идут подряд, пока держишь кнопку, поэтому кривая начинается и
+-- кончается в нуле с нулевой скоростью: стыки не дёргаются.
 local function curve(t)
-	if t < 0.35 then
-		local k = t / 0.35
-		return -38 * math.sin(k * math.pi / 2), -14 * k
-	elseif t < 0.62 then
-		local k = (t - 0.35) / 0.27
-		return -38 + 66 * math.sin(k * math.pi / 2), -14 + 18 * k
+	if t < 0.4 then
+		local e = (1 - math.cos(t / 0.4 * math.pi)) / 2
+		return -26 * e, -8 * e
+	elseif t < 0.7 then
+		local e = (1 - math.cos((t - 0.4) / 0.3 * math.pi)) / 2
+		return -26 + 40 * e, -8 + 10 * e
 	else
-		local k = (t - 0.62) / 0.38
-		local e = 1 - (1 - k) ^ 2
-		return 28 * (1 - e), 4 * (1 - e)
+		local e = (1 - math.cos((t - 0.7) / 0.3 * math.pi)) / 2
+		return 14 * (1 - e), 2 * (1 - e)
 	end
 end
 
@@ -87,7 +88,11 @@ function Motion.Swing(char)
 	end
 	local s = swings[char]
 	if s then
-		s.t0 = os.clock() -- новый замах поверх старого
+		-- новый замах начинается, когда старый почти закончился (рука у
+		-- нуля); посреди старого не обрываем — иначе рука скачет
+		if (os.clock() - s.t0) / SWING_TIME > 0.85 then
+			s.t0 = os.clock()
+		end
 		return
 	end
 	swings[char] = { t0 = os.clock(), motors = motorsOf(char) }
@@ -346,6 +351,7 @@ end
 Motion._curve = curve
 Motion._placePrint = placePrint
 Motion._stepSwings = stepSwings
+Motion._SWING_TIME = SWING_TIME
 Motion._swings = swings
 Motion._baseC0 = baseC0
 
